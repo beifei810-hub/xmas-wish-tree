@@ -25,7 +25,7 @@ mat2 rotatePlane(float angle) {
 }
 void main() {
   float spread = 1.0 - uForm;
-  float stagger = mix(aPhase * 0.24, 0.07 + aPhase * 0.17 - clamp(position.y / 2.7, 0.0, 1.0) * 0.07, uAurora);
+  float stagger = mix(aPhase * 0.24, 0.03 + aPhase * 0.46 - clamp(position.y / 2.7, 0.0, 1.0) * 0.1, uAurora);
   float release = smoothstep(stagger, 0.89 + aPhase * 0.11, spread);
   float t = 1.0 - release;
   vec3 home = position + (position - uCenter) * uPulse * sin(uTime * 2.0);

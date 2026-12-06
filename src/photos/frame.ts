@@ -126,3 +126,45 @@ export async function frameTexture(blob: Blob, phone = false): Promise<THREE.Can
   texture.needsUpdate = true;
   return texture;
 }
+
+/** White-border polaroid for album cards on the tree. */
+export async function polaroidTextureFromUrl(url: string, phone = false): Promise<THREE.CanvasTexture> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('photo missing');
+  const blob = await response.blob();
+  const bitmap = await createImageBitmap(blob);
+  const width = phone ? 192 : 256;
+  const height = phone ? 234 : 312;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    bitmap.close();
+    throw new Error('无法制作相框');
+  }
+  ctx.fillStyle = '#f6f1e6';
+  ctx.fillRect(0, 0, width, height);
+  const padX = Math.round(width * 0.07);
+  const padTop = Math.round(width * 0.07);
+  const padBottom = Math.round(height * 0.2);
+  const iw = width - padX * 2;
+  const ih = height - padTop - padBottom;
+  const cover = Math.max(iw / bitmap.width, ih / bitmap.height);
+  const dw = bitmap.width * cover;
+  const dh = bitmap.height * cover;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(padX, padTop, iw, ih);
+  ctx.clip();
+  ctx.drawImage(bitmap, padX + (iw - dw) / 2, padTop + (ih - dh) / 2, dw, dh);
+  ctx.restore();
+  bitmap.close();
+  ctx.strokeStyle = 'rgba(212, 168, 74, 0.85)';
+  ctx.lineWidth = Math.max(2, Math.round(width * 0.012));
+  ctx.strokeRect(padX + 1, padTop + 1, iw - 2, ih - 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}

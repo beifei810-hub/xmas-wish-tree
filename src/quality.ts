@@ -6,6 +6,11 @@ export interface Quality {
   lights: number;
   heart: number;
   dust: number;
+  gifts: number;
+  baubles: number;
+  sparkles: number;
+  /** Polaroid cards hung per album chapter. */
+  polaroidCards: number;
   bloom: boolean;
   /** 相对整屏的辉光分辨率。UnrealBloom 还会再减半。 */
   bloomScale: number;
@@ -25,7 +30,7 @@ export function detectQuality(): Quality {
   const cores = navigator.hardwareConcurrency || 4;
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   const low = Boolean(connection?.saveData) || cores <= 2;
-  const dpr = Math.min(window.devicePixelRatio || 1, low ? 1.1 : mobile ? 1.35 : 1.6);
+  const dpr = Math.min(window.devicePixelRatio || 1, low ? 1 : mobile ? 1.25 : 1.5);
   return {
     mobile,
     low,
@@ -33,7 +38,11 @@ export function detectQuality(): Quality {
     foliage: low ? 2600 : mobile ? 4600 : 11000,
     lights: low ? 280 : mobile ? 520 : 1000,
     heart: low ? 160 : mobile ? 260 : 460,
-    dust: low ? 80 : mobile ? 160 : 320,
+    dust: low ? 90 : mobile ? 180 : 360,
+    gifts: low ? 8 : mobile ? 16 : 22,
+    baubles: low ? 12 : mobile ? 26 : 36,
+    sparkles: low ? 36 : mobile ? 96 : 140,
+    polaroidCards: low ? 4 : mobile ? 5 : 7,
     bloom: !mobile && !low,
     bloomScale: mobile ? 0.62 : 1,
     bloomStrength: mobile ? 0.28 : 0.36,
