@@ -17,6 +17,37 @@ export const theme = {
   },
 };
 
+export type TreeTheme = 'original' | 'gold' | 'aurora';
+
+export const treeThemes: readonly TreeTheme[] = ['original', 'gold', 'aurora'];
+export const treeThemeNames: Record<TreeTheme, string> = { original: '粉蓝', gold: '暖金', aurora: '极光' };
+
+export function readTreeTheme(params: URLSearchParams): TreeTheme {
+  const value = params.get('theme');
+  return value === 'gold' || value === 'aurora' ? value : 'original';
+}
+
+export const auroraTreeTheme = {
+  night: '#040713',
+  needles: [0x678aac, 0x8eaace, 0xaac3dc, 0xd4e5f4, 0xbab1d6],
+  lights: [0xafcbeb, 0xd1e6ff, 0xf0f7ff, 0xc6b5e7, 0xf0d3ad],
+  star: { y: 2.665, outer: 0.142, inner: 0.062 },
+};
+
+export const goldTreeTheme = {
+  night: '#060504',
+  shadows: [0x8e682a, 0x796039, 0x634923, 0xa47830],
+  foliage: [0xe6b651, 0xcf9e46, 0xf5ce74, 0xffdc82, 0xe8ac3a],
+  lights: [0xffecb1, 0xffd56a, 0xffc054, 0xffe098],
+  reds: [0xff4b30, 0xef382d, 0xcd2b23],
+  top: [0xffec9e, 0xf3b945, 0xffd26a, 0xc78a23],
+  dust: [0xc29851, 0xe0bb77, 0xffdda0],
+};
+
+export function treeNight(variant: TreeTheme): string {
+  return variant === 'aurora' ? auroraTreeTheme.night : variant === 'gold' ? goldTreeTheme.night : theme.night;
+}
+
 export const musicConfig = {
   /**
    * 背景音乐。

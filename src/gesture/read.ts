@@ -4,47 +4,70 @@ export interface HandPoint {
   z: number;
 }
 
+export type HandPose = 'open' | 'fist' | 'pinch';
+
 export interface GestureReading {
   present: boolean;
-  /** 0 是握拳，1 是张开。 */
-  openness: number;
-  /** 这一帧手掌转过的弧度。 */
+  pose: HandPose | null;
+  pinched: boolean;
   yawDelta: number;
 }
 
-function dist(a: HandPoint, b: HandPoint): number {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+interface HandPosition {
+  palmX: number;
+  palmY: number;
 }
 
-function wrap(angle: number): number {
-  return Math.atan2(Math.sin(angle), Math.cos(angle));
+const fingers = [5, 9, 13, 17];
+
+function distance(a: HandPoint, b: HandPoint, aspect: number): number {
+  return Math.hypot((a.x - b.x) * aspect, a.y - b.y, (a.z - b.z) * aspect);
 }
 
-export function readHand(landmarks: HandPoint[] | undefined, previousRoll: number | null): {
-  reading: GestureReading;
-  roll: number | null;
-} {
-  if (!landmarks || landmarks.length < 21) {
-    return { reading: { present: false, openness: 0, yawDelta: 0 }, roll: null };
-  }
-  const wrist = landmarks[0];
-  const palm = dist(wrist, landmarks[9]) || 1e-4;
-  let reach = 0;
-  for (const index of [8, 12, 16, 20]) reach += dist(landmarks[index], wrist);
-  reach /= 4 * palm;
-  const openness = Math.min(1, Math.max(0, (reach - 1.15) / 1.25));
-  const roll = Math.atan2(landmarks[17].y - landmarks[5].y, landmarks[17].x - landmarks[5].x);
-  let yawDelta = 0;
-  if (previousRoll !== null) {
-    const delta = wrap(roll - previousRoll);
-    if (Math.abs(delta) < 0.45) yawDelta = -delta * 1.35;
-  }
-  return { reading: { present: true, openness, yawDelta }, roll };
+function recognize(points: HandPoint[], aspect: number, wasPinched: boolean): HandPose | null {
+  const wrist = points[0];
+  const palm = distance(wrist, points[9], aspect);
+  if (palm < 1e-4) return null;
+
+  const extension = fingers.map((index) => {
+    const [base, middle, distal, tip] = points.slice(index, index + 4);
+    const length = distance(base, middle, aspect) + distance(middle, distal, aspect) + distance(distal, tip, aspect);
+    return {
+      reach: distance(wrist, tip, aspect) / palm,
+      straight: distance(base, tip, aspect) / Math.max(1e-4, length),
+    };
+  });
+  const raised = extension.map(({ reach, straight }) => reach > 1.26 && straight > (wasPinched ? 0.67 : 0.77));
+  const otherRaised = raised.slice(1).filter(Boolean).length;
+  const thumbGap = distance(points[4], points[8], aspect) / palm;
+  if (otherRaised >= 2 && thumbGap < (wasPinched ? 0.50 : 0.34)) return 'pinch';
+  if (raised.filter(Boolean).length >= 3) return 'open';
+  const thumbLength = distance(points[2], points[3], aspect) + distance(points[3], points[4], aspect);
+  const thumbRaised = distance(points[2], points[4], aspect) > thumbLength * 0.87 &&
+    distance(points[4], points[5], aspect) > palm * 0.54 && distance(points[4], points[17], aspect) > palm * 1.14;
+  const curled = extension.filter(({ reach, straight }) => reach < 1.28 || straight < 0.59).length;
+  if (!thumbRaised && !raised.some(Boolean) && curled >= 3) return 'fist';
+  return null;
 }
 
-/** 把张开程度收成树的聚拢程度：握拳接近 1，张掌接近 0。 */
-export function formFromOpenness(openness: number): number {
-  const t = Math.min(1, Math.max(0, (openness - 0.28) / 0.5));
-  const smooth = t * t * (3 - 2 * t);
-  return 1 - smooth;
+export function readHand(
+  landmarks: HandPoint[] | undefined,
+  previous: HandPosition | null,
+  wasPinched: boolean,
+  worldLandmarks?: HandPoint[],
+  aspect = 1,
+): { present: boolean; pose: HandPose | null; yawDelta: number; position: HandPosition | null } {
+  if (!landmarks || landmarks.length < 21) return { present: false, pose: null, yawDelta: 0, position: null };
+  const world = worldLandmarks && worldLandmarks.length >= 21 ? worldLandmarks : undefined;
+  const position = {
+    palmX: (landmarks[0].x + landmarks[5].x + landmarks[9].x + landmarks[17].x) * 0.25,
+    palmY: (landmarks[0].y + landmarks[5].y + landmarks[9].y + landmarks[17].y) * 0.25,
+  };
+  // The camera preview is mirrored. Ignore landmark jitter and jumps after reacquisition.
+  const horizontal = previous ? previous.palmX - position.palmX : 0;
+  const jump = previous ? Math.hypot(horizontal, previous.palmY - position.palmY) : 0;
+  const yawDelta = jump < 0.17 && Math.abs(horizontal) > 0.0025
+    ? Math.sign(horizontal) * Math.min(0.20, (Math.abs(horizontal) - 0.0025) * 3.6)
+    : 0;
+  return { present: true, pose: recognize(world ?? landmarks, world ? 1 : aspect, wasPinched), yawDelta, position };
 }

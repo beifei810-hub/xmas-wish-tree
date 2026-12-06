@@ -58,19 +58,21 @@ export function bindPointer(
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinch = 0;
     if (!wasTap) return;
+    const id = tree.pickPhoto(event.clientX, event.clientY);
+    if (!onDoubleTap) {
+      if (id) onPick(id);
+      return;
+    }
     const now = performance.now();
     if (now - lastTapAt < 320) {
       window.clearTimeout(singleTimer);
       lastTapAt = 0;
-      onDoubleTap?.();
+      onDoubleTap();
       return;
     }
     lastTapAt = now;
-    const x = event.clientX;
-    const y = event.clientY;
     singleTimer = window.setTimeout(() => {
       lastTapAt = 0;
-      const id = tree.pickPhoto(x, y);
       if (id) onPick(id);
     }, 280);
   };

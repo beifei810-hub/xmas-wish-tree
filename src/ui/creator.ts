@@ -1,5 +1,5 @@
 import { button, copyText, el } from '../dom';
-import { detectQuality, hasWebGL2 } from '../quality';
+import { detectQuality, hasWebGL2, prefersReducedMotion } from '../quality';
 import { bindPointer } from '../tree/pointer';
 import { createTree, type TreeHandle } from '../tree/scene';
 import { encodeWish, validateWish } from '../wish';
@@ -11,19 +11,18 @@ export function mountCreator(app: HTMLElement, notice = ''): () => void {
   const grain = el('div', 'grain');
   const letter = el('section', 'letter');
 
-  const kicker = el('p', 'kicker', '圣诞心愿');
-  const title = el('h1', 'title', '写一棵只给 TA 的树');
+  const title = el('h1', 'title', '写一封圣诞信');
   const lede = el(
     'p',
     'lede',
-    '写下称呼和祝福，生成一条可以发到朋友圈的链接。',
+    '写下想说的话，把圣诞树和祝福一起送给对方。',
   );
 
   const form = el('form', 'fields');
   form.noValidate = true;
-  const toField = field('称呼', 'text', 'to', '比如：小鹿', 24);
-  const messageField = area('祝福语', 'message', '比如：愿这一树星光，落进你的冬天。', 280);
-  const fromField = field('你的名字（选填）', 'text', 'from', '比如：阿北', 24);
+  const toField = field('称呼', 'text', 'to', '例如小鹿', 24);
+  const messageField = area('祝福语', 'message', '例如「想和你一起看今年第一场雪。」', 280);
+  const fromField = field('署名（选填）', 'text', 'from', '例如阿北', 24);
   const error = el('p', 'form-error');
   error.setAttribute('role', 'alert');
   const submit = button('primary', '生成链接');
@@ -36,22 +35,21 @@ export function mountCreator(app: HTMLElement, notice = ''): () => void {
 
   const result = el('div', 'result');
   result.hidden = true;
-  const resultTitle = el('p', 'result-title', '链接好了');
-  const resultNote = el('p', 'hint', '复制后发到朋友圈。对方点开才能看到这句祝福。');
+  const resultTitle = el('p', 'result-title');
+  const resultNote = el('p', 'hint', '对方打开链接，就能点亮圣诞树、读到你的信。');
   const link = el('input', 'linkbox') as HTMLInputElement;
   link.readOnly = true;
   link.dataset.link = 'share';
   link.setAttribute('aria-label', '分享链接');
   const copy = button('primary', '复制链接');
   copy.dataset.action = 'copy';
-  const preview = button('ghost', '先看一眼');
+  const preview = button('ghost', '预览');
   preview.dataset.action = 'preview';
   const actions = el('div', 'actions');
   actions.append(copy, preview);
-  const foot = el('p', 'hint', '链接里只有文字。照片由打开的人在自己的手机上添加，不会上传。');
-  result.append(resultTitle, resultNote, link, actions, foot);
+  result.append(resultTitle, resultNote, link, actions);
 
-  letter.append(kicker, title, lede, form, result);
+  letter.append(title, lede, form, result);
   if (notice) {
     const note = el('p', 'form-error', notice);
     note.dataset.notice = 'hash';
@@ -65,10 +63,13 @@ export function mountCreator(app: HTMLElement, notice = ''): () => void {
   if (hasWebGL2()) {
     try {
       const quality = detectQuality();
+      const reducedMotion = prefersReducedMotion();
       tree = createTree(stage, {
         quality,
         form: 1,
-        idleSpin: true,
+        idleSpin: !reducedMotion,
+        reducedMotion,
+        theme: 'aurora',
         radius: quality.mobile ? 8.2 : quality.radius,
         lookY: quality.mobile ? 1.55 : quality.lookY,
       });
@@ -106,8 +107,9 @@ export function mountCreator(app: HTMLElement, notice = ''): () => void {
 
   preview.addEventListener('click', () => {
     if (!shareUrl) return;
-    const token = new URL(shareUrl).hash.slice(1);
-    location.hash = token;
+    const target = new URL(shareUrl);
+    history.replaceState(history.state, '', `${target.pathname}${target.search}${location.hash}`);
+    location.hash = target.hash;
   });
 
   async function generate(): Promise<void> {
@@ -123,11 +125,13 @@ export function mountCreator(app: HTMLElement, notice = ''): () => void {
     error.textContent = '';
     const token = await encodeWish(checked.wish);
     const url = new URL(location.href);
+    url.searchParams.set('theme', 'aurora');
+    url.searchParams.delete('album');
     url.hash = token;
     shareUrl = url.toString();
     link.value = shareUrl;
     result.hidden = false;
-    resultTitle.textContent = `给${checked.wish.to}的链接好了`;
+    resultTitle.textContent = `给 ${checked.wish.to} 的圣诞信`;
     result.scrollIntoView({ block: 'nearest' });
   }
 

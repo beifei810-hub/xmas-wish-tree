@@ -46,10 +46,6 @@ export function detectQuality(): Quality {
   };
 }
 
-export function desktopGestureAvailable(): boolean {
-  return window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
-}
-
 export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

@@ -4,6 +4,9 @@ import { mountCreator } from './ui/creator';
 import { mountViewer } from './ui/viewer';
 import { decodeWish, readHash } from './wish';
 
+const previousGift = 'w1.eyJ0Ijoi5bCP6bm_IiwibSI6IuaEv-S9oOiiq-aYn-WFieS4jua4qeaflOWMheWbtFxu5Zyj6K-e5b-r5LmQ77yBIiwiZiI6IumYv-WMlyJ9';
+const kagiGift = 'w1.eyJ0Ijoia2FnaSIsIm0iOiLmhL_kvaDooqvmmJ_lhYnkuI7muKnmn5TljIXlm7RcbuWco-ivnuW_q-S5kO-8gSIsImYiOiLpmL_ljJcifQ';
+
 let stop: (() => void) | undefined;
 let bootId = 0;
 let booted = false;
@@ -27,9 +30,12 @@ async function boot(): Promise<void> {
   const id = ++bootId;
   const hash = location.hash;
   const token = readHash();
+  const isAlbumGift = new URLSearchParams(location.search).get('album') === 'memories' &&
+    (token === previousGift || token === kagiGift);
+  const wishToken = isAlbumGift ? kagiGift : token;
   let wish = null as Awaited<ReturnType<typeof decodeWish>>;
   try {
-    wish = token.indexOf('w1') === 0 ? await decodeWish(token) : null;
+    wish = wishToken.indexOf('w1') === 0 ? await decodeWish(wishToken) : null;
   } catch {
     wish = null;
   }
@@ -41,8 +47,15 @@ async function boot(): Promise<void> {
   removeBoot();
   replaceKids(app);
   try {
-    if (wish) stop = mountViewer(app, wish, token);
-    else {
+    if (wish) {
+      if (isAlbumGift && token !== wishToken) {
+        const url = new URL(location.href);
+        url.hash = wishToken;
+        history.replaceState(history.state, '', url);
+      }
+      // Keep locally added photos keyed to the same gift when old links are opened.
+      stop = mountViewer(app, wish, isAlbumGift ? previousGift : token);
+    } else {
       const broken = hash.length > 1 && !wish && (token.indexOf('w1') === 0 || hash.indexOf('w1') === 1 || hash.length > 2048);
       const notice = broken ? '这条链接不完整，已回到写作页。可以重新写一棵。' : '';
       stop = mountCreator(app, notice);
