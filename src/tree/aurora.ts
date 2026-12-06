@@ -87,9 +87,9 @@ export function createAuroraStar() {
           + exp(-abs(p.y) * 68.) * exp(-abs(p.x) * 4.3);
         float diagonals = exp(-abs(p.x + p.y) * 76.) + exp(-abs(p.x - p.y) * 76.);
         float breath = .90 + .10 * cos(uTime * 1.6);
-        vec3 warm = vec3(1., .90, .76);
-        vec3 color = mix(vec3(.32, .64, 1.), warm, halo);
-        color += vec3(.10, .025, .05) * halo * .22;
+        vec3 warm = vec3(1., .62, .78);
+        vec3 color = mix(vec3(.32, .58, .95), warm, halo);
+        color += vec3(.42, .06, .16) * halo * .55;
         gl_FragColor = vec4(color, min(1., (halo * .30 + disk * .14 + cross * .23
           + diagonals * exp(-radius * 8.) * .23) * outer * uOpacity * breath));
         #include <colorspace_fragment>
