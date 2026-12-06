@@ -14,7 +14,8 @@ import { mountTreetopGallery } from './treetop-gallery';
 import { createStarFlight } from './star-flight';
 
 export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => void {
-  const bundledAlbum = new URLSearchParams(location.search).get('album') === 'memories';
+  const requestedAlbum = new URLSearchParams(location.search).get('album') === 'memories';
+  let bundledAlbum = requestedAlbum;
   const reducedMotion = prefersReducedMotion();
   const chapterNames = ['出门走走', '在家日常'] as const;
   let chapter: AlbumChapter = 0;
@@ -100,16 +101,8 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     });
     return { root, buttons };
   };
-  const sceneChapters = bundledAlbum ? makeChapterPicker() : null;
-  const sheetChapters = bundledAlbum ? makeChapterPicker() : null;
-  if (sceneChapters && sheetChapters) {
-    sceneChapters.root.hidden = true;
-    sceneChapters.root.classList.add('scene-chapters');
-    sceneChapters.root.append(el('p', 'chapter-hint', '点一束光，翻看回忆'));
-    sheet.title.textContent = '回忆';
-    sheet.note.hidden = true;
-    sheet.count.before(sheetChapters.root);
-  }
+  let sceneChapters: { root: HTMLElement; buttons: HTMLButtonElement[] } | null = null;
+  let sheetChapters: { root: HTMLElement; buttons: HTMLButtonElement[] } | null = null;
   const lightbox = el('div', 'lightbox');
   lightbox.hidden = true;
   const lightboxImg = el('img') as HTMLImageElement;
@@ -146,26 +139,11 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   tapHint.hidden = true;
 
   stage.append(vignette, grain, treeGreeting, gate, toolbar, card, fallback, tapHint, sheet.root, lightbox, gesture);
-  if (sceneChapters) stage.append(sceneChapters.root);
-  let tree: TreeHandle | null = null;
-  const flight = bundledAlbum && !reducedMotion ? createStarFlight(stage) : null;
-  const treetop = bundledAlbum ? mountTreetopGallery(stage, reducedMotion, {
-    rotate: (radians) => tree?.spinTop(radians),
-    reveal: (origin, complete) => {
-      const burst = (): void => {
-        tree?.burst();
-        if (tree) setGathered(false);
-      };
-      if (tree && flight) flight.play(origin, burst, complete);
-      else {
-        burst();
-        complete();
-      }
-    },
-    restore: () => setGathered(true),
-  }) : null;
   app.append(stage);
 
+  let tree: TreeHandle | null = null;
+  let flight: ReturnType<typeof createStarFlight> | null = null;
+  let treetop: ReturnType<typeof mountTreetopGallery> | null = null;
   let unbind = (): void => undefined;
   let started = false;
   let gathered = true;
@@ -184,7 +162,55 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
       /* 隐私模式里记不住，下次再提示一次 */
     }
   };
-  if (hasWebGL2()) {
+
+  const applyAlbumMode = (useBundled: boolean): void => {
+    bundledAlbum = useBundled;
+    photoBtn.textContent = useBundled ? '回忆' : '照片';
+    if (!useBundled) return;
+    if (!sceneChapters || !sheetChapters) {
+      sceneChapters = makeChapterPicker();
+      sheetChapters = makeChapterPicker();
+      sceneChapters.root.hidden = true;
+      sceneChapters.root.classList.add('scene-chapters');
+      sceneChapters.root.append(el('p', 'chapter-hint', '点一束光，翻看回忆'));
+      sheet.title.textContent = '回忆';
+      sheet.note.hidden = true;
+      sheet.count.before(sheetChapters.root);
+      stage.append(sceneChapters.root);
+    }
+    if (!reducedMotion && !flight) flight = createStarFlight(stage);
+    if (!treetop) {
+      treetop = mountTreetopGallery(stage, reducedMotion, {
+        rotate: (radians) => tree?.spinTop(radians),
+        reveal: (origin, complete) => {
+          const burst = (): void => {
+            tree?.burst();
+            if (tree) setGathered(false);
+          };
+          if (tree && flight) flight.play(origin, burst, complete);
+          else {
+            burst();
+            complete();
+          }
+        },
+        restore: () => setGathered(true),
+      });
+    }
+    if (!albumLoad) albumLoad = new AbortController();
+  };
+
+  const createTreeIfPossible = (): void => {
+    if (tree || !hasWebGL2()) {
+      if (!tree) {
+        fallback.hidden = false;
+        photoBtn.hidden = !bundledAlbum;
+        gatherBtn.hidden = true;
+        replayBtn.hidden = true;
+        themeBtn.hidden = true;
+        gestureBtn.hidden = true;
+      }
+      return;
+    }
     try {
       const quality = detectQuality();
       tree = createTree(stage, {
@@ -208,15 +234,15 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     } catch {
       tree = null;
     }
-  }
-  if (!tree) {
-    fallback.hidden = false;
-    photoBtn.hidden = !bundledAlbum;
-    gatherBtn.hidden = true;
-    replayBtn.hidden = true;
-    themeBtn.hidden = true;
-    gestureBtn.hidden = true;
-  }
+    if (!tree) {
+      fallback.hidden = false;
+      photoBtn.hidden = !bundledAlbum;
+      gatherBtn.hidden = true;
+      replayBtn.hidden = true;
+      themeBtn.hidden = true;
+      gestureBtn.hidden = true;
+    }
+  };
   themeBtn.addEventListener('click', () => {
     treeTheme = treeThemes[(treeThemes.indexOf(treeTheme) + 1) % treeThemes.length];
     tree?.setTheme(treeTheme);
@@ -237,7 +263,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   let disposed = false;
   let viewing: string | null = null;
   let restoreMusic = false;
-  const albumLoad = bundledAlbum ? new AbortController() : null;
+  let albumLoad: AbortController | null = requestedAlbum ? new AbortController() : null;
   const storeReady = openPhotoStore();
   let store: PhotoStore | null = null;
   let signal = { closed: true, stopTracks: (): void => undefined };
@@ -389,7 +415,35 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   });
   gestureClose.addEventListener('click', closeGesture);
 
+  if (requestedAlbum) {
+    applyAlbumMode(true);
+    createTreeIfPossible();
+    if (reducedMotion) begin(true);
+  }
+
   void (async () => {
+    let saved: Awaited<ReturnType<PhotoStore['list']>> = [];
+    try {
+      store = await storeReady;
+      saved = await store.list(token);
+    } catch (error) {
+      if (!disposed) sheet.error.textContent = error instanceof Error ? error.message : '照片库打不开';
+    }
+    if (disposed) return;
+
+    // Recipients and already-shared links have no local photos and often no album= param.
+    // Only skip the bundled memories when this browser already has IndexedDB photos for the gift.
+    if (!requestedAlbum) {
+      applyAlbumMode(saved.length === 0);
+      createTreeIfPossible();
+      if (reducedMotion && !started) begin(true);
+      else if (started) {
+        if (bundledAlbum) selectChapter(chapter);
+        setGathered(true);
+        (tree as TreeHandle | null)?.playIntro();
+      }
+    }
+
     if (albumLoad) {
       try {
         await loadAlbum(albumLoad.signal);
@@ -398,17 +452,9 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
       }
     }
     if (disposed) return;
-    try {
-      store = await storeReady;
-      const saved = await store.list(token);
-      for (const photo of saved) await hang(photo.id, photo.blob);
-      renderThumbs();
-    } catch (error) {
-      sheet.error.textContent = error instanceof Error ? error.message : '照片库打不开';
-    }
+    for (const photo of saved) await hang(photo.id, photo.blob);
+    renderThumbs();
   })();
-
-  if (reducedMotion) begin(true);
 
   function showTapHint(): void {
     const touch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
