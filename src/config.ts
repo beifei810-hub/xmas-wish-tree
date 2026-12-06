@@ -31,6 +31,9 @@ export const auroraTreeTheme = {
   night: '#040713',
   needles: [0x678aac, 0x8eaace, 0xaac3dc, 0xd4e5f4, 0xbab1d6],
   lights: [0xafcbeb, 0xd1e6ff, 0xf0f7ff, 0xc6b5e7, 0xf0d3ad],
+  /** Accent only: a few garland glints and needle tips, not a new palette. */
+  blush: [0xf6c2d4, 0xeeadc4, 0xf8d0dc],
+  rose: [0xf0c4b2, 0xe8b39c],
   star: { y: 2.665, outer: 0.142, inner: 0.062 },
 };
 
