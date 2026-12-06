@@ -3,11 +3,14 @@ import type { TreeHandle } from './scene';
 export function bindPointer(
   target: HTMLElement,
   tree: TreeHandle,
-  onTap: (id: string | null) => void,
+  onPick: (id: string) => void,
+  onDoubleTap?: () => void,
 ): () => void {
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch = 0;
   let moved = 0;
+  let lastTapAt = 0;
+  let singleTimer = 0;
 
   const down = (event: PointerEvent): void => {
     target.setPointerCapture(event.pointerId);
@@ -17,6 +20,8 @@ export function bindPointer(
       pinch = 0;
     } else if (pointers.size === 2) {
       pinch = distance();
+      window.clearTimeout(singleTimer);
+      lastTapAt = 0;
     }
   };
 
@@ -34,6 +39,10 @@ export function bindPointer(
     prev.x = event.clientX;
     prev.y = event.clientY;
     moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 10) {
+      window.clearTimeout(singleTimer);
+      lastTapAt = 0;
+    }
     if (pointers.size === 1) {
       tree.spin((dx / Math.max(1, target.clientWidth)) * 2.4);
       tree.tilt((dy / Math.max(1, target.clientHeight)) * 0.85);
@@ -49,7 +58,23 @@ export function bindPointer(
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinch = 0;
     if (!wasTap) return;
-    onTap(tree.pickPhoto(event.clientX, event.clientY));
+    const id = tree.pickPhoto(event.clientX, event.clientY);
+    if (!onDoubleTap) {
+      if (id) onPick(id);
+      return;
+    }
+    const now = performance.now();
+    if (now - lastTapAt < 320) {
+      window.clearTimeout(singleTimer);
+      lastTapAt = 0;
+      onDoubleTap();
+      return;
+    }
+    lastTapAt = now;
+    singleTimer = window.setTimeout(() => {
+      lastTapAt = 0;
+      if (id) onPick(id);
+    }, 280);
   };
 
   const wheel = (event: WheelEvent): void => {
@@ -67,6 +92,7 @@ export function bindPointer(
   target.addEventListener('gesturestart', blockGesture);
 
   return () => {
+    window.clearTimeout(singleTimer);
     target.removeEventListener('pointerdown', down);
     target.removeEventListener('pointermove', move);
     target.removeEventListener('pointerup', up);
