@@ -1,0 +1,294 @@
+[
+  {
+    "cover": "01.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "02.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "03.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "04.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "05.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "06.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "07.jpg",
+    "video": "07.mp4",
+    "chapter": 0
+  },
+  {
+    "cover": "08.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "09.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "10.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "11.jpg",
+    "video": "11.mp4",
+    "chapter": 0
+  },
+  {
+    "cover": "12.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "13.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "14.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "15.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "16.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "17.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "18.jpg",
+    "chapter": 0,
+    "video": "18.mp4"
+  },
+  {
+    "cover": "19.jpg",
+    "chapter": 1,
+    "video": "19.mp4"
+  },
+  {
+    "cover": "20.jpg",
+    "chapter": 0,
+    "video": "20.mp4"
+  },
+  {
+    "cover": "21.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "22.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "23.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "24.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "25.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "26.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "27.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "28.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "29.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "30.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "31.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "32.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "33.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "34.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "35.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "36.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "37.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "38.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "39.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "40.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "41.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "42.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "43.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "44.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "45.jpg",
+    "chapter": 0,
+    "video": "45.mp4"
+  },
+  {
+    "cover": "46.jpg",
+    "chapter": 0,
+    "video": "46.mp4"
+  },
+  {
+    "cover": "47.jpg",
+    "chapter": 0,
+    "video": "47.mp4"
+  },
+  {
+    "cover": "48.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "49.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "50.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "51.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "52.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "53.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "54.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "55.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "56.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "57.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "58.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "59.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "60.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "61.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "62.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "63.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "64.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "65.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "66.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "67.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "68.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "69.jpg",
+    "chapter": 1
+  },
+  {
+    "cover": "70.jpg",
+    "chapter": 0
+  },
+  {
+    "cover": "71.jpg",
+    "chapter": 1
+  }
+]
