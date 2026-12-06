@@ -43,28 +43,30 @@ void main() {
       home = mix(orbit, home, arrival);
     }
   }
-  float curl = sin(release * 3.14159) * (0.36 + aPhase * 0.36 + uAurora * 0.23);
+  float curl = sin(release * 3.14159) * (0.44 + aPhase * 0.38 + uAurora * 0.28);
   float drift = sin(uTime * 0.42 + aPhase * 6.28318);
-  float angle = curl + release * (0.045 * drift + uAurora * 0.15 * sin(uTime * 0.20));
+  float galaxyOrbit = release * (uTime * (0.065 + uAurora * 0.03) + 0.055 * drift);
+  float angle = curl + galaxyOrbit;
   vec3 destination = aScatter;
   destination.xz = rotatePlane(angle) * destination.xz;
-  destination.xz *= uScatterWidth * (1.0 + uAurora * curl * 0.12 + uBurst * 0.64);
-  destination.y += curl * (0.40 + aPhase * 0.28) + sin(uTime * 0.71 + aPhase * 6.28318) * 0.045;
-  destination.y += (destination.y - 1.10) * uBurst * 0.45;
+  destination.xz *= uScatterWidth * (1.0 + uAurora * curl * 0.14 + uBurst * 0.64);
+  destination.y += curl * (0.42 + aPhase * 0.30) + sin(uTime * 0.65 + aPhase * 6.28318 + length(destination.xz) * 1.4) * 0.075;
+  destination.y += (destination.y - 1.12) * uBurst * 0.45;
   vec3 pos = mix(destination, home, t);
   float sway = sin(uTime * 0.55 + aPhase * 6.28318);
   pos.x += sway * 0.02 * t;
   pos.z += cos(uTime * 0.42 + aPhase * 4.2) * 0.016 * t;
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
-  float starPulse = pow(0.5 + 0.5 * sin(uTime * (0.86 + aPhase * 0.9) + aPhase * 17.0), 5.0);
-  float tw = mix(0.92, mix(0.55 + 0.45 * sin(uTime * 2.3 + aPhase * 6.28318), 0.72 + starPulse * 0.28, uAurora), uTwinkle);
-  float size = mix(1.0, 0.56 + 0.36 * aPhase * aPhase, release);
-  gl_PointSize = clamp(aSize * size * tw * uPixelRatio * (260.0 / max(0.18, -mv.z)), 1.0, 40.0);
+  float starPulse = pow(0.5 + 0.5 * sin(uTime * (0.86 + aPhase * 0.9) + aPhase * 17.0), 4.0);
+  float tw = mix(0.92, mix(0.55 + 0.45 * sin(uTime * 2.3 + aPhase * 6.28318), 0.74 + starPulse * 0.26, uAurora), uTwinkle);
+  float size = mix(1.0, 0.76 + 0.44 * aPhase * aPhase, release);
+  gl_PointSize = clamp(aSize * size * tw * uPixelRatio * (260.0 / max(0.18, -mv.z)), 1.0, 42.0);
   vColor = aColor;
   vAlpha = tw * mix(0.39, 1.0, arrival);
   vSpread = release;
-  vGlint = smoothstep(0.19, 0.277, aSize) * (0.25 + starPulse * 0.75);
+  float scatterSparkle = release * smoothstep(0.58, 0.98, aPhase) * (0.35 + 0.65 * starPulse);
+  vGlint = max(smoothstep(0.18, 0.27, aSize) * (0.28 + starPulse * 0.72), scatterSparkle);
 }
 `;
 
@@ -86,12 +88,13 @@ void main() {
   float scatteredAlpha = (0.62 * core + 0.30 * aura) * vAlpha;
   if (uAurora > 0.5) {
     float edge = 1.0 - smoothstep(0.57, 1.0, d);
-    float soft = exp(-d * 2.0) * edge;
-    float pin = exp(-d * 6.2);
-    float rays = dot(exp(-abs(p) * vec2(32.0, 36.0)), vec2(0.55, 0.45)) * soft * vGlint;
-    vec3 light = vColor * (0.24 * soft + 0.88 * pin + 0.39 * rays);
-    float diffuse = (0.70 * pin + 0.24 * soft + 0.30 * rays) * edge;
-    gl_FragColor = vec4(light, diffuse * vAlpha * mix(1.0, 0.79 + 0.19 * vGlint, vSpread));
+    float soft = exp(-d * 1.95) * edge;
+    float pin = exp(-d * 6.0);
+    float rays = dot(exp(-abs(p) * vec2(30.0, 34.0)), vec2(0.55, 0.45)) * soft * vGlint;
+    float scatterLift = mix(1.0, 1.14, vSpread);
+    vec3 light = vColor * (0.26 * soft + 0.90 * pin + 0.48 * rays) * scatterLift;
+    float diffuse = (0.72 * pin + 0.26 * soft + 0.34 * rays) * edge;
+    gl_FragColor = vec4(light, diffuse * vAlpha * mix(1.0, 0.88 + 0.18 * vGlint, vSpread));
     #include <colorspace_fragment>
     return;
   }

@@ -132,11 +132,12 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
 
   const foliageMat = makePointMaterial(quality, 0.22, 0, THREE.NormalBlending);
   const lightMat = makePointMaterial(quality, 1, 0, THREE.AdditiveBlending);
+  const giftMat = makePointMaterial(quality, 0.28, 0, THREE.AdditiveBlending);
   const heartMat = makePointMaterial(quality, 0.2, 0.028, THREE.AdditiveBlending);
-  const materials = [foliageMat, lightMat, heartMat];
+  const materials = [foliageMat, lightMat, giftMat, heartMat];
   const foliageCount = (): number => variant === 'aurora' ? Math.round(quality.foliage * 1.74) : quality.foliage;
   const lightCount = (): number => variant === 'aurora' ? Math.round(quality.lights * 1.38) : quality.lights;
-  const trunkGiftsCount = (): number => quality.low ? 1100 : quality.mobile ? 1800 : 2800;
+  const trunkGiftsCount = (): number => quality.low ? 2200 : quality.mobile ? 3800 : 6200;
   const updatePointTheme = (): void => {
     for (const material of materials) {
       material.uniforms.uGold.value = variant === 'gold' ? 1 : 0;
@@ -149,7 +150,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
   const foliage = pointsFrom(buildFoliage(foliageCount(), variant), foliageMat);
   const lights = pointsFrom(buildLights(lightCount(), variant), lightMat);
   const top = pointsFrom(buildTop(quality.heart, variant), heartMat);
-  const trunkAndGifts = pointsFrom(buildTrunkAndGifts(trunkGiftsCount(), variant), lightMat);
+  const trunkAndGifts = pointsFrom(buildTrunkAndGifts(trunkGiftsCount(), variant), giftMat);
   rig.add(foliage, lights, top, trunkAndGifts);
   if (options.onTopPosition) {
     const ornaments = pointsFrom(buildOrnaments(quality.low ? 88 : quality.mobile ? 132 : 184), lightMat);
@@ -637,6 +638,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       photoGeo.dispose();
       foliageMat.dispose();
       lightMat.dispose();
+      giftMat.dispose();
       heartMat.dispose();
       sky.geometry.dispose();
       sky.material.dispose();

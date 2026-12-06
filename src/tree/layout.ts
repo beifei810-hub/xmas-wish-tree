@@ -57,17 +57,21 @@ function writeScatter(target: Float32Array, index: number, seed: number, layer: 
 }
 
 function writeAuroraScatter(target: Float32Array, index: number, sample: number): void {
-  const arm = unit(sample + 59) < 0.5 ? -1 : 1;
-  const along = unit(sample + 83) ** 0.72;
-  const trail = unit(sample + 107) < 0.22;
-  const angle = along * 4.75 + (arm === 1 ? Math.PI : 0) + (unit(sample + 157) - 0.5) * (trail ? 1.64 : 0.65);
-  const radius = 0.40 + along * (trail ? 2.18 : 1.76) + (unit(sample + 181) - 0.5) * 0.36;
+  const armIndex = Math.floor(unit(sample + 59) * 3);
+  const along = unit(sample + 83) ** 0.76;
+  const halo = unit(sample + 107) < 0.18;
+  const baseAngle = armIndex * ((Math.PI * 2) / 3) + along * 4.95;
+  const spreadAngle = (unit(sample + 157) - 0.5) * (halo ? 2.1 : 0.42 + along * 0.26);
+  const angle = baseAngle + spreadAngle;
+  const radius = halo
+    ? 0.22 + unit(sample + 181) ** 0.65 * 2.38
+    : 0.28 + along * 2.02 + (unit(sample + 181) - 0.5) * (0.18 + along * 0.16);
   const thickness = unit(sample + 191) + unit(sample + 197) - 1;
+  const tiltY = Math.cos(angle - 0.56) * radius * 0.34 + Math.sin(along * 4.2 + armIndex * 2.1) * 0.15;
   target.set([
     Math.cos(angle) * radius,
-    1.12 + Math.cos(angle - 0.50) * radius * 0.26 + arm * (0.26 - along * 0.11)
-      + thickness * (trail ? 0.92 : 0.46),
-    Math.sin(angle) * radius * 0.78,
+    1.18 + tiltY + thickness * (halo ? 0.95 : 0.22 + along * 0.18),
+    Math.sin(angle) * radius * 0.82,
   ], index * 3);
 }
 
@@ -373,8 +377,8 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
   const data = cloud(count);
   const baseY = -0.28;
   const trunkTopY = 0.34;
-  const trunkCount = Math.round(count * 0.34);
-  const ringCount = Math.round(count * 0.07);
+  const trunkCount = Math.round(count * 0.23);
+  const ringCount = Math.round(count * 0.05);
   const giftsStart = trunkCount + ringCount;
   const boxes = variant === 'aurora' ? auroraGiftBoxes : variant === 'gold' ? goldGiftBoxes : originalGiftBoxes;
   const trunkPalette = (
@@ -383,14 +387,14 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
       : variant === 'gold'
         ? [0xc88a42, 0xe6aa5c, 0xa86a2a, 0xf2c87a]
         : [0xe6a686, 0xf4c4a2, 0xd48e72, 0xffe0c4]
-  ).map((hex) => hexToLinear(hex, 1.32));
+  ).map((hex) => hexToLinear(hex, 1.38));
   const ringPalette = (
     variant === 'aurora'
       ? [0x9bc8ff, 0xff7bb0, 0xffe4c4]
       : variant === 'gold'
         ? [0xffe09c, 0xf2b955, 0xfff1c9]
         : [0xffb0cf, 0xa8dcff, 0xfff5e8]
-  ).map((hex) => hexToLinear(hex, 1.05));
+  ).map((hex) => hexToLinear(hex, 1.08));
 
   const placeScatter = (index: number, seed: number): void => {
     if (variant === 'aurora') writeAuroraScatter(data.scatter, index, seed);
@@ -402,16 +406,16 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
     const n = i + 51001;
     const hNorm = unit(n + 3);
     const angle = unit(n + 7) * Math.PI * 2;
-    const isCore = unit(n + 11) < 0.22;
+    const isCore = unit(n + 11) < 0.26;
     const flute = 1 + 0.065 * Math.sin(angle * 7 + hNorm * 2.4);
     const outerR = (0.175 - hNorm * 0.062) * flute;
-    const r = isCore ? outerR * Math.sqrt(unit(n + 13)) * 0.72 : outerR * (0.94 + unit(n + 17) * 0.08);
+    const r = isCore ? outerR * Math.sqrt(unit(n + 13)) * 0.76 : outerR * (0.93 + unit(n + 17) * 0.08);
     const y = baseY + hNorm * (trunkTopY - baseY);
     data.home.set([Math.cos(angle) * r, y, Math.sin(angle) * r], i * 3);
     placeScatter(i, n);
     writeColor(data.color, i, trunkPalette[i % trunkPalette.length]);
     data.phase[i] = unit(n + 19);
-    data.size[i] = (isCore ? 0.062 : 0.088) + unit(n + 23) ** 1.8 * 0.078;
+    data.size[i] = (isCore ? 0.075 : 0.098) + unit(n + 23) ** 1.6 * 0.075;
   }
 
   // 2. 树底星光地环粒子
@@ -425,13 +429,14 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
     placeScatter(idx, n);
     writeColor(data.color, idx, ringPalette[i % ringPalette.length]);
     data.phase[idx] = unit(n + 17);
-    data.size[idx] = 0.055 + unit(n + 21) ** 2 * 0.075;
+    data.size[idx] = 0.058 + unit(n + 21) ** 2 * 0.075;
   }
 
-  // 3. 树干周围的 7 个发光粒子礼物盒（清晰棱边 + 十字丝带 + 顶部蝴蝶结 + 盒面星点）
+  // 3. 树干周围的 7 个发光粒子礼物盒（密实盒面 + 清晰棱边 + 粗亮十字丝带 + 饱满蝴蝶结）
   const giftTotal = Math.max(0, count - giftsStart);
-  const bodyColors = boxes.map((box) => hexToLinear(box.bodyHex, 1.38));
-  const ribbonColors = boxes.map((box) => hexToLinear(box.ribbonHex, 1.62));
+  const bodyColors = boxes.map((box) => hexToLinear(box.bodyHex, 1.46));
+  const edgeColors = boxes.map((box) => hexToLinear(box.bodyHex, 1.72));
+  const ribbonColors = boxes.map((box) => hexToLinear(box.ribbonHex, 1.82));
   for (let i = 0; i < giftTotal; i += 1) {
     const idx = giftsStart + i;
     const n = idx + 62017;
@@ -443,13 +448,14 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
     let lx = 0;
     let ly = 0;
     let lz = 0;
-    let isRibbon = false;
+    let role: 'face' | 'edge' | 'ribbon' = 'face';
 
-    if (mode < 0.56) {
-      // 12 条棱边：勾勒出清晰立体的礼盒轮廓
+    if (mode < 0.34) {
+      // 12 条棱边：高密度勾勒清晰立体轮廓
+      role = 'edge';
       const edge = Math.floor(unit(n + 5) * 12);
       const t = unit(n + 7) * 2 - 1;
-      const jitter = (unit(n + 11) - 0.5) * 0.012;
+      const jitter = (unit(n + 11) - 0.5) * 0.01;
       if (edge < 4) {
         lx = (edge & 1 ? 1 : -1) * hw + jitter;
         lz = (edge & 2 ? 1 : -1) * hd + jitter;
@@ -465,15 +471,15 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
         ly = top + jitter;
         lz = t * hd;
       }
-    } else if (mode < 0.78) {
-      // 十字丝带（包裹顶面与四个侧面）
-      isRibbon = true;
+    } else if (mode < 0.54) {
+      // 十字丝带（加宽、高亮包裹顶面与四个侧面）
+      role = 'ribbon';
       const bandAxis = unit(n + 13) < 0.5;
-      const bandWidth = 0.022;
+      const bandWidth = 0.036;
       const offset = (unit(n + 17) - 0.5) * bandWidth;
       const sidePick = unit(n + 19);
-      if (sidePick < 0.42) {
-        ly = box.h + 0.006;
+      if (sidePick < 0.4) {
+        ly = box.h + 0.008;
         if (bandAxis) {
           lx = (unit(n + 23) * 2 - 1) * hw;
           lz = offset;
@@ -482,40 +488,42 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
           lz = (unit(n + 23) * 2 - 1) * hd;
         }
       } else {
-        const sign = sidePick < 0.71 ? 1 : -1;
+        const sign = sidePick < 0.7 ? 1 : -1;
         ly = unit(n + 29) * box.h;
         if (bandAxis) {
-          lx = sign * (hw + 0.005);
+          lx = sign * (hw + 0.007);
           lz = offset;
         } else {
           lx = offset;
-          lz = sign * (hd + 0.005);
+          lz = sign * (hd + 0.007);
         }
       }
-    } else if (mode < 0.87) {
-      // 顶部发光蝴蝶结（左右两个环瓣）
-      isRibbon = true;
+    } else if (mode < 0.62) {
+      // 顶部发光蝴蝶结（左右双瓣 + 中心结）
+      role = 'ribbon';
       const lobe = unit(n + 31) < 0.5 ? -1 : 1;
       const theta = unit(n + 37) * Math.PI * 2;
-      const bowR = 0.042 + unit(n + 41) * 0.016;
-      lx = lobe * (bowR * 0.72 + Math.cos(theta) * bowR * 0.65);
-      ly = box.h + 0.036 + Math.sin(theta) * (bowR * 0.58);
-      lz = (unit(n + 43) - 0.5) * 0.026;
+      const bowR = 0.048 + unit(n + 41) * 0.018;
+      lx = lobe * (bowR * 0.68 + Math.cos(theta) * bowR * 0.66);
+      ly = box.h + 0.04 + Math.sin(theta) * (bowR * 0.62);
+      lz = (unit(n + 43) - 0.5) * 0.032;
     } else {
-      // 盒面星点填充（顶面与四侧面）
+      // 密实盒面粒子（顶面与四个侧面，增加立体实在感）
+      role = 'face';
       const face = Math.floor(unit(n + 47) * 5);
       const u = unit(n + 53) * 2 - 1;
       const v = unit(n + 59);
+      const depthJitter = (unit(n + 63) - 0.5) * 0.012;
       if (face === 0) {
         lx = u * hw;
-        ly = box.h;
+        ly = box.h + depthJitter;
         lz = (v * 2 - 1) * hd;
       } else if (face === 1 || face === 2) {
         lx = u * hw;
         ly = v * box.h;
-        lz = face === 1 ? hd : -hd;
+        lz = (face === 1 ? hd : -hd) + depthJitter;
       } else {
-        lx = face === 3 ? hw : -hw;
+        lx = (face === 3 ? hw : -hw) + depthJitter;
         ly = v * box.h;
         lz = u * hd;
       }
@@ -528,9 +536,17 @@ export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original
     const wy = baseY + ly;
     data.home.set([wx, wy, wz], idx * 3);
     placeScatter(idx, n);
-    writeColor(data.color, idx, isRibbon ? ribbonColors[boxIndex] : bodyColors[boxIndex]);
+    writeColor(
+      data.color,
+      idx,
+      role === 'ribbon' ? ribbonColors[boxIndex] : role === 'edge' ? edgeColors[boxIndex] : bodyColors[boxIndex],
+    );
     data.phase[idx] = unit(n + 61);
-    data.size[idx] = isRibbon ? 0.095 + unit(n + 67) ** 1.6 * 0.09 : 0.072 + unit(n + 67) ** 1.8 * 0.075;
+    data.size[idx] = role === 'ribbon'
+      ? 0.115 + unit(n + 67) ** 1.5 * 0.085
+      : role === 'edge'
+        ? 0.098 + unit(n + 67) ** 1.6 * 0.072
+        : 0.086 + unit(n + 67) ** 1.7 * 0.068;
   }
 
   return data;

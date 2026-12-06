@@ -99,29 +99,29 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
   function tickOrbs(now: number): void {
     if (!orbRunning) return;
     const elapsed = (now - orbStartTime) / 1000;
-    parallaxX += (parallaxTargetX - parallaxX) * 0.08;
-    parallaxY += (parallaxTargetY - parallaxY) * 0.08;
+    parallaxX += (parallaxTargetX - parallaxX) * 0.055;
+    parallaxY += (parallaxTargetY - parallaxY) * 0.055;
     const fieldW = field.clientWidth || window.innerWidth;
     const fieldH = field.clientHeight || window.innerHeight;
     const compact = fieldW <= 650;
-    const spanX = Math.max(42, fieldW * (compact ? 0.105 : 0.095));
-    const spanY = Math.max(28, fieldH * (compact ? 0.06 : 0.068));
-    const parallaxSpan = compact ? 14 : 32;
+    const spanX = Math.max(20, Math.min(54, fieldW * (compact ? 0.052 : 0.04)));
+    const spanY = Math.max(14, Math.min(34, fieldH * (compact ? 0.034 : 0.032)));
+    const parallaxSpan = compact ? 8 : 18;
     for (const orb of orbMotions) {
       const t = Math.max(0, elapsed - orb.delaySec);
-      const ramp = Math.min(1, t / 0.72);
+      const ramp = Math.min(1, t / 0.9);
       const ease = ramp * ramp * (3 - 2 * ramp);
-      const depthWave = Math.sin(orb.phaseZ + t * orb.speedZ) * 0.76 + Math.cos(orb.phaseX * 0.7 + t * (orb.speedZ * 0.58)) * 0.24;
-      const depth = Math.max(-1, Math.min(1, (depthWave * 0.88 + orb.depthBias * 0.22) * ease));
-      const layerFactor = 0.55 + (depth + 1) * 0.45;
-      const driftX = (Math.sin(orb.phaseX + t * orb.speedX) * orb.ampX + Math.cos(orb.phaseY + t * orb.speedX * 0.53) * (orb.ampX * 0.34)) * spanX * ease;
-      const driftY = (Math.cos(orb.phaseY + t * orb.speedY) * orb.ampY + Math.sin(orb.phaseZ + t * orb.speedY * 0.61) * (orb.ampY * 0.3)) * spanY * ease;
+      const depthWave = Math.sin(orb.phaseZ + t * orb.speedZ) * 0.75 + Math.cos(orb.phaseX * 0.7 + t * (orb.speedZ * 0.56)) * 0.25;
+      const depth = Math.max(-1, Math.min(1, (depthWave * 0.82 + orb.depthBias * 0.24) * ease));
+      const layerFactor = 0.65 + (depth + 1) * 0.35;
+      const driftX = (Math.sin(orb.phaseX + t * orb.speedX) * orb.ampX + Math.cos(orb.phaseY + t * orb.speedX * 0.53) * (orb.ampX * 0.28)) * spanX * ease;
+      const driftY = (Math.cos(orb.phaseY + t * orb.speedY) * orb.ampY + Math.sin(orb.phaseZ + t * orb.speedY * 0.61) * (orb.ampY * 0.24)) * spanY * ease;
       const x = driftX + parallaxX * parallaxSpan * layerFactor * ease;
-      const y = driftY + parallaxY * (parallaxSpan * 0.72) * layerFactor * ease;
-      const scale = 1 + depth * 0.23;
-      const zIndex = Math.round(25 + depth * 20);
-      const opacity = 0.68 + (depth + 1) * 0.16;
-      const bright = 0.78 + (depth + 1) * 0.17;
+      const y = driftY + parallaxY * (parallaxSpan * 0.68) * layerFactor * ease;
+      const scale = 1 + depth * 0.13;
+      const zIndex = Math.round(25 + depth * 14);
+      const opacity = 0.78 + (depth + 1) * 0.11;
+      const bright = 0.85 + (depth + 1) * 0.11;
       const style = orb.tile.style;
       style.setProperty('--float-x', `${x.toFixed(2)}px`);
       style.setProperty('--float-y', `${y.toFixed(2)}px`);
@@ -190,16 +190,16 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
           const depthBias = ((index * 5) % 7) / 3 - 1;
           orbMotions.push({
             tile,
-            ampX: (0.88 + ((index * 3) % 5) * 0.16) * dir,
-            ampY: 0.8 + ((index * 2) % 5) * 0.15,
-            speedX: 0.78 + (index % 5) * 0.11,
-            speedY: 0.7 + ((index + 2) % 4) * 0.11,
-            speedZ: 0.68 + ((index + 1) % 6) * 0.09,
+            ampX: (0.72 + ((index * 3) % 5) * 0.11) * dir,
+            ampY: 0.68 + ((index * 2) % 5) * 0.1,
+            speedX: 0.42 + (index % 5) * 0.055,
+            speedY: 0.38 + ((index + 2) % 4) * 0.055,
+            speedZ: 0.36 + ((index + 1) % 6) * 0.048,
             phaseX: index * 1.47,
             phaseY: index * 2.13 + 0.8,
             phaseZ: index * 1.91 + 0.4,
             depthBias,
-            delaySec: (delayMs + 600) / 1000,
+            delaySec: (delayMs + 650) / 1000,
           });
         }
       }
