@@ -26,6 +26,20 @@ interface StarActions {
   restore(): void;
 }
 
+interface OrbMotion {
+  tile: HTMLButtonElement;
+  ampX: number;
+  ampY: number;
+  speedX: number;
+  speedY: number;
+  speedZ: number;
+  phaseX: number;
+  phaseY: number;
+  phaseZ: number;
+  depthBias: number;
+  delaySec: number;
+}
+
 export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, actions: StarActions) {
   const trigger = button('treetop-trigger', '');
   trigger.dataset.action = 'treetop';
@@ -69,10 +83,66 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
   let revealing = false;
   let pending: AbortController | null = null;
   let selectedTile: HTMLButtonElement | null = null;
+  let orbMotions: OrbMotion[] = [];
+  let orbFrame = 0;
+  let orbStartTime = 0;
+  let orbRunning = false;
+  let parallaxTargetX = 0;
+  let parallaxTargetY = 0;
+  let parallaxX = 0;
+  let parallaxY = 0;
   let pointerId = -1;
   let pointerStart = 0;
   let lastPointerX = 0;
   let dragged = false;
+
+  function tickOrbs(now: number): void {
+    if (!orbRunning) return;
+    const elapsed = (now - orbStartTime) / 1000;
+    parallaxX += (parallaxTargetX - parallaxX) * 0.06;
+    parallaxY += (parallaxTargetY - parallaxY) * 0.06;
+    const compact = window.innerWidth <= 650;
+    const spanScale = compact ? 0.56 : 1;
+    const parallaxSpan = compact ? 10 : 22;
+    for (const orb of orbMotions) {
+      const t = Math.max(0, elapsed - orb.delaySec);
+      const ramp = Math.min(1, t / 1.15);
+      const ease = ramp * ramp * (3 - 2 * ramp);
+      const depthWave = Math.sin(orb.phaseZ + t * orb.speedZ) * 0.72 + Math.cos(orb.phaseX * 0.7 + t * (orb.speedZ * 0.57)) * 0.28;
+      const depth = Math.max(-1, Math.min(1, (depthWave * 0.8 + orb.depthBias * 0.25) * ease));
+      const layerFactor = 0.65 + (depth + 1) * 0.35;
+      const driftX = (Math.sin(orb.phaseX + t * orb.speedX) * orb.ampX + Math.cos(orb.phaseY + t * orb.speedX * 0.53) * (orb.ampX * 0.32)) * spanScale * ease;
+      const driftY = (Math.cos(orb.phaseY + t * orb.speedY) * orb.ampY + Math.sin(orb.phaseZ + t * orb.speedY * 0.61) * (orb.ampY * 0.28)) * spanScale * ease;
+      const x = driftX + parallaxX * parallaxSpan * layerFactor * ease;
+      const y = driftY + parallaxY * (parallaxSpan * 0.75) * layerFactor * ease;
+      const scale = 1 + depth * 0.14;
+      const zIndex = Math.round(24 + depth * 16);
+      const opacity = 0.8 + (depth + 1) * 0.1;
+      const bright = 0.86 + (depth + 1) * 0.11;
+      const style = orb.tile.style;
+      style.setProperty('--float-x', `${x.toFixed(2)}px`);
+      style.setProperty('--float-y', `${y.toFixed(2)}px`);
+      style.setProperty('--float-scale', scale.toFixed(4));
+      style.setProperty('--float-z', String(zIndex));
+      style.setProperty('--float-opacity', opacity.toFixed(3));
+      style.setProperty('--float-bright', bright.toFixed(3));
+    }
+    orbFrame = requestAnimationFrame(tickOrbs);
+  }
+
+  function startOrbMotion(): void {
+    if (reducedMotion || orbRunning || !orbMotions.length) return;
+    orbRunning = true;
+    orbStartTime = performance.now();
+    orbFrame = requestAnimationFrame(tickOrbs);
+  }
+
+  function stopOrbMotion(): void {
+    orbRunning = false;
+    cancelAnimationFrame(orbFrame);
+    parallaxTargetX = 0;
+    parallaxTargetY = 0;
+  }
 
   function showPhoto(photo: WallPhoto, label: string, tile: HTMLButtonElement): void {
     selectedTile = tile;
@@ -93,13 +163,16 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
 
   function render(entries: WallPhoto[]): void {
     status.textContent = entries.length ? '' : '这里等着新的照片。';
-    wall.classList.toggle('treetop-wall--extended', entries.length > orbPositions.length);
+    const extended = entries.length > orbPositions.length;
+    wall.classList.toggle('treetop-wall--extended', extended);
+    orbMotions = [];
     const tiles = entries.map((photo, index) => {
       const label = photo.alt || `照片 ${index + 1}`;
       const tile = button('treetop-tile', '');
       tile.setAttribute('aria-label', `查看照片，${label}`);
       const position = orbPositions[index];
-      tile.style.setProperty('--photo-delay', `${Math.min(420, index * 27)}ms`);
+      const delayMs = Math.min(420, index * 27);
+      tile.style.setProperty('--photo-delay', `${delayMs}ms`);
       tile.style.setProperty('--orb-flare', ['#c7efff', '#e8d2ff', '#a7ffde', '#ffe9b7'][index % 4]);
       if (position) {
         const [x, y, size, mobileX, mobileY, mobileSize] = position;
@@ -109,6 +182,23 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
         tile.style.setProperty('--orb-mobile-x', `${mobileX}%`);
         tile.style.setProperty('--orb-mobile-y', `${mobileY}%`);
         tile.style.setProperty('--orb-mobile-size', `${mobileSize}vw`);
+        if (!extended) {
+          const dir = index % 2 === 0 ? 1 : -1;
+          const depthBias = ((index * 5) % 7) / 3 - 1;
+          orbMotions.push({
+            tile,
+            ampX: (20 + (index * 7) % 16) * dir,
+            ampY: 13 + (index * 5) % 11,
+            speedX: 0.52 + (index % 5) * 0.085,
+            speedY: 0.61 + ((index + 2) % 4) * 0.095,
+            speedZ: 0.44 + ((index + 1) % 6) * 0.07,
+            phaseX: index * 1.47,
+            phaseY: index * 2.13 + 0.8,
+            phaseZ: index * 1.91 + 0.4,
+            depthBias,
+            delaySec: (delayMs + 820) / 1000,
+          });
+        }
       }
       if (photo.height && photo.width && photo.height / photo.width > 1.9) tile.classList.add('treetop-tile--tall');
       const image = el('img');
@@ -127,6 +217,7 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
       return tile;
     });
     wall.append(...tiles);
+    if (dialog.open) startOrbMotion();
   }
 
   async function loadPhotos(): Promise<void> {
@@ -156,6 +247,7 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
     stage.dataset.photoOrbs = '1';
     close.focus();
     particles.start();
+    startOrbMotion();
     if (!loaded && !pending) void loadPhotos();
   }
 
@@ -163,6 +255,7 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
     pending?.abort();
     pending = null;
     particles.stop();
+    stopOrbMotion();
   }
 
   function closeWall(): void {
@@ -217,6 +310,17 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
   });
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) closeWall();
+  });
+  panel.addEventListener('pointermove', (event) => {
+    if (reducedMotion || !detail.hidden) return;
+    const rect = panel.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    parallaxTargetX = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+    parallaxTargetY = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+  });
+  panel.addEventListener('pointerleave', () => {
+    parallaxTargetX = 0;
+    parallaxTargetY = 0;
   });
   dialog.addEventListener('keydown', (event) => {
     if (nativeDialog) return;

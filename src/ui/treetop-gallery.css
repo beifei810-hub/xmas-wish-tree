@@ -177,6 +177,7 @@
   --orb-diameter: var(--orb-size);
   --orb-ceiling: 156px;
   position: absolute;
+  z-index: var(--float-z, 20);
   left: var(--orb-position-x);
   top: var(--orb-position-y);
   display: grid;
@@ -190,8 +191,11 @@
   border-radius: 50%;
   background: radial-gradient(circle at 34% 22%, #d4f5fa80, #304b7950 49%, #081221);
   box-shadow: 0 0 8px var(--orb-flare), 0 0 26px #9fcafb6b, 0 8px 32px #030b1b99;
-  transform: translate(-50%, -50%);
-  animation: treetop-unfold 1040ms cubic-bezier(.16, .73, .19, 1) var(--photo-delay, 0ms) both;
+  opacity: var(--float-opacity, 1);
+  filter: brightness(var(--float-bright, 1));
+  transform: translate3d(calc(-50% + var(--float-x, 0px)), calc(-50% + var(--float-y, 0px)), 0) scale(var(--float-scale, 1));
+  will-change: transform, opacity;
+  animation: treetop-unfold 1040ms cubic-bezier(.16, .73, .19, 1) var(--photo-delay, 0ms) backwards;
 }
 
 .treetop-tile::after {
@@ -219,8 +223,10 @@
 
 .treetop-tile:hover,
 .treetop-tile:focus-visible {
-  z-index: 1;
-  box-shadow: 0 0 13px var(--orb-flare), 0 0 34px #9fcafbb0, 0 8px 32px #030b1b99;
+  z-index: 60;
+  opacity: 1;
+  filter: brightness(1.08);
+  box-shadow: 0 0 14px var(--orb-flare), 0 0 36px #9fcafbc4, 0 10px 36px #030b1bb0;
 }
 
 .treetop-tile:hover img { transform: scale(1.07); }
