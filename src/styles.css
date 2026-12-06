@@ -341,9 +341,15 @@ textarea::placeholder {
 .pill { min-height: 40px; padding: 0 14px; font-size: 14px; }
 
 .pill[data-action="theme"],
+.pill[data-action="letter"][aria-pressed="true"],
 .pill[data-action="gesture"][aria-pressed="true"] {
   color: var(--gold-bright);
   border-color: var(--gold);
+}
+
+.pill[data-action="letter"] {
+  border-color: rgba(255, 166, 206, 0.45);
+  color: #ffe8f2;
 }
 
 @media (max-width: 520px) {
@@ -684,6 +690,71 @@ textarea::placeholder {
 
 .lightbox-actions { display: grid; justify-items: center; gap: 7px; }
 .lightbox-gesture-hint { margin: 0; color: var(--ivory-soft); font-size: 13px; line-height: 1.45; }
+
+.letter-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(2, 6, 12, 0.86);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+.letter-modal-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: min(94vw, 680px);
+  max-height: calc(100% - 86px);
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.letter-modal-img {
+  display: block;
+  max-width: 100%;
+  max-height: min(78vh, calc(100vh - 140px));
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  cursor: zoom-in;
+  user-select: none;
+}
+
+.letter-modal-frame.is-zoomed {
+  display: block;
+  width: min(94vw, 820px);
+  height: min(78vh, calc(100% - 86px));
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.letter-modal-frame.is-zoomed .letter-modal-img {
+  max-width: none;
+  max-height: none;
+  width: min(170vw, 1100px);
+  cursor: zoom-out;
+}
+
+.letter-modal-actions {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.letter-modal-hint {
+  margin: 0;
+  color: var(--ivory-soft);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
 
 .stage[data-tree-theme="aurora"] :is(.letter, .card) {
   background: linear-gradient(160deg, rgba(14, 22, 40, 0.68), rgba(6, 12, 25, 0.86));

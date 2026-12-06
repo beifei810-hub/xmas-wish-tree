@@ -42,6 +42,10 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   musicBtn.dataset.action = 'music';
   const photoBtn = button('pill', bundledAlbum ? '回忆' : '照片');
   photoBtn.dataset.action = 'photos';
+  const letterBtn = button('pill', '手写信');
+  letterBtn.dataset.action = 'letter';
+  letterBtn.setAttribute('aria-label', '查看手写信');
+  letterBtn.setAttribute('aria-pressed', 'false');
   const gatherBtn = button('pill', '散开');
   gatherBtn.dataset.action = 'gather';
   const replayBtn = button('pill', '重播');
@@ -61,7 +65,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   const gestureBtn = button('pill', '手势');
   gestureBtn.dataset.action = 'gesture';
   gestureBtn.setAttribute('aria-pressed', 'false');
-  toolbar.append(musicBtn, photoBtn, gatherBtn, replayBtn, themeBtn, gestureBtn);
+  toolbar.append(musicBtn, photoBtn, letterBtn, gatherBtn, replayBtn, themeBtn, gestureBtn);
 
   const card = el('aside', 'card is-collapsed');
   card.hidden = true;
@@ -119,6 +123,22 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   lightboxActions.append(lightboxClose, lightboxGestureHint);
   lightbox.append(lightboxImg, lightboxVideo, lightboxActions);
 
+  const letterModal = el('div', 'letter-modal');
+  letterModal.hidden = true;
+  letterModal.setAttribute('role', 'dialog');
+  letterModal.setAttribute('aria-modal', 'true');
+  letterModal.setAttribute('aria-label', '手写信');
+  const letterFrame = el('div', 'letter-modal-frame');
+  const letterImg = el('img', 'letter-modal-img') as HTMLImageElement;
+  letterImg.alt = '手写信照片';
+  letterImg.decoding = 'async';
+  letterFrame.append(letterImg);
+  const letterClose = button('pill', '收起信笺');
+  const letterHint = el('p', 'letter-modal-hint', '轻点照片可放大查看');
+  const letterActions = el('div', 'letter-modal-actions');
+  letterActions.append(letterClose, letterHint);
+  letterModal.append(letterFrame, letterActions);
+
   const gesture = el('section', 'gesture');
   gesture.hidden = true;
   const video = el('video') as HTMLVideoElement;
@@ -138,7 +158,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   const tapHint = el('p', 'tap-hint', '双击树，光点就会散开');
   tapHint.hidden = true;
 
-  stage.append(vignette, grain, treeGreeting, gate, toolbar, card, fallback, tapHint, sheet.root, lightbox, gesture);
+  stage.append(vignette, grain, treeGreeting, gate, toolbar, card, fallback, tapHint, sheet.root, lightbox, letterModal, gesture);
   app.append(stage);
 
   let tree: TreeHandle | null = null;
@@ -300,6 +320,10 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   photoBtn.addEventListener('click', () => {
     sheet.root.hidden = false;
   });
+  letterBtn.addEventListener('click', () => {
+    if (!letterModal.hidden) closeLetterModal();
+    else openLetterModal();
+  });
   toggle.addEventListener('click', () => {
     const open = card.classList.toggle('is-open');
     card.classList.toggle('is-collapsed', !open);
@@ -339,8 +363,18 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   lightbox.addEventListener('click', (event) => {
     if (event.target === lightbox || event.target === lightboxImg) closeLightbox();
   });
+  letterClose.addEventListener('click', closeLetterModal);
+  letterModal.addEventListener('click', (event) => {
+    if (event.target === letterModal) closeLetterModal();
+  });
+  letterImg.addEventListener('click', () => {
+    const zoomed = letterFrame.classList.toggle('is-zoomed');
+    letterHint.textContent = zoomed ? '再次轻点恢复原大小' : '轻点照片可放大查看';
+  });
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && !lightbox.hidden) closeLightbox();
+    if (event.key !== 'Escape') return;
+    if (!letterModal.hidden) closeLetterModal();
+    else if (!lightbox.hidden) closeLightbox();
   };
   window.addEventListener('keydown', onKeyDown);
 
@@ -361,7 +395,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
         if (current === signal && !gesture.hidden) gestureStatus.textContent = text;
       },
       onReading: (reading) => {
-        if (current !== signal || !tree || stage.dataset.starFlight || treetop?.isOpen()) return;
+        if (current !== signal || !tree || stage.dataset.starFlight || treetop?.isOpen() || !letterModal.hidden) return;
         if (!reading.present) {
           clearGestureFocus();
           if (current.closed) lightboxGestureHint.hidden = true;
@@ -664,6 +698,26 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     }
   }
 
+  function openLetterModal(): void {
+    closeLightbox();
+    sheet.root.hidden = true;
+    if (!letterImg.getAttribute('src')) letterImg.src = assetUrl('letter.jpg');
+    letterFrame.classList.remove('is-zoomed');
+    letterFrame.scrollTop = 0;
+    letterFrame.scrollLeft = 0;
+    letterHint.textContent = '轻点照片可放大查看';
+    letterModal.hidden = false;
+    stage.dataset.letterPhotoOpen = '1';
+    letterBtn.setAttribute('aria-pressed', 'true');
+  }
+
+  function closeLetterModal(): void {
+    letterModal.hidden = true;
+    letterFrame.classList.remove('is-zoomed');
+    delete stage.dataset.letterPhotoOpen;
+    letterBtn.setAttribute('aria-pressed', 'false');
+  }
+
   function closeLightbox(): void {
     viewing = null;
     delete stage.dataset.mediaOpen;
@@ -709,6 +763,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     albumLoad?.abort();
     flight?.stop();
     treetop?.dispose();
+    closeLetterModal();
     closeLightbox();
     window.clearTimeout(typingTimer);
     window.clearTimeout(hintTimer);
