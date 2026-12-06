@@ -195,7 +195,7 @@
   filter: brightness(var(--float-bright, 1));
   transform: translate3d(calc(-50% + var(--float-x, 0px)), calc(-50% + var(--float-y, 0px)), 0) scale(var(--float-scale, 1));
   will-change: transform, opacity;
-  animation: treetop-unfold 1040ms cubic-bezier(.16, .73, .19, 1) var(--photo-delay, 0ms) backwards;
+  animation: treetop-unfold 900ms cubic-bezier(.16, .73, .19, 1) var(--photo-delay, 0ms) backwards;
 }
 
 .treetop-tile::after {

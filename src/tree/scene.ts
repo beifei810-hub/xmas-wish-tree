@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { treeNight, type TreeTheme } from '../config';
 import type { Quality } from '../quality';
 import { createAuroraSky, createAuroraStar } from './aurora';
-import { buildDust, buildFoliage, buildLights, buildTop, photoAnchor, type Cloud } from './layout';
+import { buildDust, buildFoliage, buildLights, buildTop, buildTrunkAndGifts, photoAnchor, type Cloud } from './layout';
 import { createPhotoHalo, type AlbumChapter } from './halo';
 import { buildOrnaments } from './ornaments';
 import { dustFragment, dustVertex, pointFragment, pointVertex } from './shaders';
@@ -136,6 +136,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
   const materials = [foliageMat, lightMat, heartMat];
   const foliageCount = (): number => variant === 'aurora' ? Math.round(quality.foliage * 1.74) : quality.foliage;
   const lightCount = (): number => variant === 'aurora' ? Math.round(quality.lights * 1.38) : quality.lights;
+  const trunkGiftsCount = (): number => quality.low ? 1100 : quality.mobile ? 1800 : 2800;
   const updatePointTheme = (): void => {
     for (const material of materials) {
       material.uniforms.uGold.value = variant === 'gold' ? 1 : 0;
@@ -148,7 +149,8 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
   const foliage = pointsFrom(buildFoliage(foliageCount(), variant), foliageMat);
   const lights = pointsFrom(buildLights(lightCount(), variant), lightMat);
   const top = pointsFrom(buildTop(quality.heart, variant), heartMat);
-  rig.add(foliage, lights, top);
+  const trunkAndGifts = pointsFrom(buildTrunkAndGifts(trunkGiftsCount(), variant), lightMat);
+  rig.add(foliage, lights, top, trunkAndGifts);
   if (options.onTopPosition) {
     const ornaments = pointsFrom(buildOrnaments(quality.low ? 88 : quality.mobile ? 132 : 184), lightMat);
     ornaments.renderOrder = 1;
@@ -613,6 +615,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       changeCloud(foliage, buildFoliage(foliageCount(), next));
       changeCloud(lights, buildLights(lightCount(), next));
       changeCloud(top, buildTop(quality.heart, next));
+      changeCloud(trunkAndGifts, buildTrunkAndGifts(trunkGiftsCount(), next));
       dustGeometry.dispose();
       updateDust();
     },

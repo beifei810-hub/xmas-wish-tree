@@ -99,26 +99,29 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
   function tickOrbs(now: number): void {
     if (!orbRunning) return;
     const elapsed = (now - orbStartTime) / 1000;
-    parallaxX += (parallaxTargetX - parallaxX) * 0.06;
-    parallaxY += (parallaxTargetY - parallaxY) * 0.06;
-    const compact = window.innerWidth <= 650;
-    const spanScale = compact ? 0.56 : 1;
-    const parallaxSpan = compact ? 10 : 22;
+    parallaxX += (parallaxTargetX - parallaxX) * 0.08;
+    parallaxY += (parallaxTargetY - parallaxY) * 0.08;
+    const fieldW = field.clientWidth || window.innerWidth;
+    const fieldH = field.clientHeight || window.innerHeight;
+    const compact = fieldW <= 650;
+    const spanX = Math.max(42, fieldW * (compact ? 0.105 : 0.095));
+    const spanY = Math.max(28, fieldH * (compact ? 0.06 : 0.068));
+    const parallaxSpan = compact ? 14 : 32;
     for (const orb of orbMotions) {
       const t = Math.max(0, elapsed - orb.delaySec);
-      const ramp = Math.min(1, t / 1.15);
+      const ramp = Math.min(1, t / 0.72);
       const ease = ramp * ramp * (3 - 2 * ramp);
-      const depthWave = Math.sin(orb.phaseZ + t * orb.speedZ) * 0.72 + Math.cos(orb.phaseX * 0.7 + t * (orb.speedZ * 0.57)) * 0.28;
-      const depth = Math.max(-1, Math.min(1, (depthWave * 0.8 + orb.depthBias * 0.25) * ease));
-      const layerFactor = 0.65 + (depth + 1) * 0.35;
-      const driftX = (Math.sin(orb.phaseX + t * orb.speedX) * orb.ampX + Math.cos(orb.phaseY + t * orb.speedX * 0.53) * (orb.ampX * 0.32)) * spanScale * ease;
-      const driftY = (Math.cos(orb.phaseY + t * orb.speedY) * orb.ampY + Math.sin(orb.phaseZ + t * orb.speedY * 0.61) * (orb.ampY * 0.28)) * spanScale * ease;
+      const depthWave = Math.sin(orb.phaseZ + t * orb.speedZ) * 0.76 + Math.cos(orb.phaseX * 0.7 + t * (orb.speedZ * 0.58)) * 0.24;
+      const depth = Math.max(-1, Math.min(1, (depthWave * 0.88 + orb.depthBias * 0.22) * ease));
+      const layerFactor = 0.55 + (depth + 1) * 0.45;
+      const driftX = (Math.sin(orb.phaseX + t * orb.speedX) * orb.ampX + Math.cos(orb.phaseY + t * orb.speedX * 0.53) * (orb.ampX * 0.34)) * spanX * ease;
+      const driftY = (Math.cos(orb.phaseY + t * orb.speedY) * orb.ampY + Math.sin(orb.phaseZ + t * orb.speedY * 0.61) * (orb.ampY * 0.3)) * spanY * ease;
       const x = driftX + parallaxX * parallaxSpan * layerFactor * ease;
-      const y = driftY + parallaxY * (parallaxSpan * 0.75) * layerFactor * ease;
-      const scale = 1 + depth * 0.14;
-      const zIndex = Math.round(24 + depth * 16);
-      const opacity = 0.8 + (depth + 1) * 0.1;
-      const bright = 0.86 + (depth + 1) * 0.11;
+      const y = driftY + parallaxY * (parallaxSpan * 0.72) * layerFactor * ease;
+      const scale = 1 + depth * 0.23;
+      const zIndex = Math.round(25 + depth * 20);
+      const opacity = 0.68 + (depth + 1) * 0.16;
+      const bright = 0.78 + (depth + 1) * 0.17;
       const style = orb.tile.style;
       style.setProperty('--float-x', `${x.toFixed(2)}px`);
       style.setProperty('--float-y', `${y.toFixed(2)}px`);
@@ -187,16 +190,16 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
           const depthBias = ((index * 5) % 7) / 3 - 1;
           orbMotions.push({
             tile,
-            ampX: (20 + (index * 7) % 16) * dir,
-            ampY: 13 + (index * 5) % 11,
-            speedX: 0.52 + (index % 5) * 0.085,
-            speedY: 0.61 + ((index + 2) % 4) * 0.095,
-            speedZ: 0.44 + ((index + 1) % 6) * 0.07,
+            ampX: (0.88 + ((index * 3) % 5) * 0.16) * dir,
+            ampY: 0.8 + ((index * 2) % 5) * 0.15,
+            speedX: 0.78 + (index % 5) * 0.11,
+            speedY: 0.7 + ((index + 2) % 4) * 0.11,
+            speedZ: 0.68 + ((index + 1) % 6) * 0.09,
             phaseX: index * 1.47,
             phaseY: index * 2.13 + 0.8,
             phaseZ: index * 1.91 + 0.4,
             depthBias,
-            delaySec: (delayMs + 820) / 1000,
+            delaySec: (delayMs + 600) / 1000,
           });
         }
       }

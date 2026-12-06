@@ -327,6 +327,215 @@ export function buildDust(count: number, variant: TreeTheme = 'original'): { pos
 }
 
 
+interface GiftBoxSpec {
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  yaw: number;
+  bodyHex: number;
+  ribbonHex: number;
+}
+
+const auroraGiftBoxes: readonly GiftBoxSpec[] = [
+  { x: 0.48, z: 0.36, w: 0.31, h: 0.25, d: 0.28, yaw: 0.28, bodyHex: 0xff5c9e, ribbonHex: 0xffe4b8 },
+  { x: -0.52, z: 0.30, w: 0.35, h: 0.22, d: 0.26, yaw: -0.34, bodyHex: 0x8ec8ff, ribbonHex: 0xff6aa8 },
+  { x: -0.04, z: 0.56, w: 0.23, h: 0.21, d: 0.23, yaw: 0.18, bodyHex: 0xf6cf95, ribbonHex: 0xff4d94 },
+  { x: 0.72, z: -0.14, w: 0.26, h: 0.33, d: 0.26, yaw: -0.22, bodyHex: 0xc2a8f8, ribbonHex: 0xffe5b4 },
+  { x: -0.74, z: -0.18, w: 0.29, h: 0.27, d: 0.26, yaw: 0.42, bodyHex: 0xff7aa8, ribbonHex: 0xdff2ff },
+  { x: 0.36, z: -0.60, w: 0.32, h: 0.24, d: 0.28, yaw: 0.55, bodyHex: 0x98dcff, ribbonHex: 0xffd79e },
+  { x: -0.34, z: -0.58, w: 0.27, h: 0.29, d: 0.26, yaw: -0.46, bodyHex: 0xf2c68d, ribbonHex: 0xff5a98 },
+];
+
+const goldGiftBoxes: readonly GiftBoxSpec[] = [
+  { x: 0.48, z: 0.36, w: 0.31, h: 0.25, d: 0.28, yaw: 0.28, bodyHex: 0xef3e30, ribbonHex: 0xffe49e },
+  { x: -0.52, z: 0.30, w: 0.35, h: 0.22, d: 0.26, yaw: -0.34, bodyHex: 0xe6b651, ribbonHex: 0xff5a42 },
+  { x: -0.04, z: 0.56, w: 0.23, h: 0.21, d: 0.23, yaw: 0.18, bodyHex: 0xd99b44, ribbonHex: 0xfff0c2 },
+  { x: 0.72, z: -0.14, w: 0.26, h: 0.33, d: 0.26, yaw: -0.22, bodyHex: 0xd6362b, ribbonHex: 0xffdd8c },
+  { x: -0.74, z: -0.18, w: 0.29, h: 0.27, d: 0.26, yaw: 0.42, bodyHex: 0xf2c868, ribbonHex: 0xef4436 },
+  { x: 0.36, z: -0.60, w: 0.32, h: 0.24, d: 0.28, yaw: 0.55, bodyHex: 0xe8b54d, ribbonHex: 0xfff0c0 },
+  { x: -0.34, z: -0.58, w: 0.27, h: 0.29, d: 0.26, yaw: -0.46, bodyHex: 0xe03d31, ribbonHex: 0xffe296 },
+];
+
+const originalGiftBoxes: readonly GiftBoxSpec[] = [
+  { x: 0.48, z: 0.36, w: 0.31, h: 0.25, d: 0.28, yaw: 0.28, bodyHex: 0xff8fbd, ribbonHex: 0xfff4e0 },
+  { x: -0.52, z: 0.30, w: 0.35, h: 0.22, d: 0.26, yaw: -0.34, bodyHex: 0x8fd8ff, ribbonHex: 0xff9fc4 },
+  { x: -0.04, z: 0.56, w: 0.23, h: 0.21, d: 0.23, yaw: 0.18, bodyHex: 0xffd59e, ribbonHex: 0xff88b8 },
+  { x: 0.72, z: -0.14, w: 0.26, h: 0.33, d: 0.26, yaw: -0.22, bodyHex: 0xb2dcff, ribbonHex: 0xffe4b8 },
+  { x: -0.74, z: -0.18, w: 0.29, h: 0.27, d: 0.26, yaw: 0.42, bodyHex: 0xffa6ca, ribbonHex: 0xdcf4ff },
+  { x: 0.36, z: -0.60, w: 0.32, h: 0.24, d: 0.28, yaw: 0.55, bodyHex: 0x99d6ff, ribbonHex: 0xffdfab },
+  { x: -0.34, z: -0.58, w: 0.27, h: 0.29, d: 0.26, yaw: -0.46, bodyHex: 0xffc6de, ribbonHex: 0xfff6e6 },
+];
+
+/** 光效粒子树干与树干周围的粒子礼物盒，随主树同步聚拢/散开。 */
+export function buildTrunkAndGifts(count: number, variant: TreeTheme = 'original'): Cloud {
+  const data = cloud(count);
+  const baseY = -0.28;
+  const trunkTopY = 0.34;
+  const trunkCount = Math.round(count * 0.34);
+  const ringCount = Math.round(count * 0.07);
+  const giftsStart = trunkCount + ringCount;
+  const boxes = variant === 'aurora' ? auroraGiftBoxes : variant === 'gold' ? goldGiftBoxes : originalGiftBoxes;
+  const trunkPalette = (
+    variant === 'aurora'
+      ? [0xd89a6a, 0xf2b885, 0xc97f6c, 0xffd8ab]
+      : variant === 'gold'
+        ? [0xc88a42, 0xe6aa5c, 0xa86a2a, 0xf2c87a]
+        : [0xe6a686, 0xf4c4a2, 0xd48e72, 0xffe0c4]
+  ).map((hex) => hexToLinear(hex, 1.32));
+  const ringPalette = (
+    variant === 'aurora'
+      ? [0x9bc8ff, 0xff7bb0, 0xffe4c4]
+      : variant === 'gold'
+        ? [0xffe09c, 0xf2b955, 0xfff1c9]
+        : [0xffb0cf, 0xa8dcff, 0xfff5e8]
+  ).map((hex) => hexToLinear(hex, 1.05));
+
+  const placeScatter = (index: number, seed: number): void => {
+    if (variant === 'aurora') writeAuroraScatter(data.scatter, index, seed);
+    else writeScatter(data.scatter, index, seed, 'lights');
+  };
+
+  // 1. 树干粒子（微收腰圆柱 + 竖向纹理微起伏）
+  for (let i = 0; i < trunkCount; i += 1) {
+    const n = i + 51001;
+    const hNorm = unit(n + 3);
+    const angle = unit(n + 7) * Math.PI * 2;
+    const isCore = unit(n + 11) < 0.22;
+    const flute = 1 + 0.065 * Math.sin(angle * 7 + hNorm * 2.4);
+    const outerR = (0.175 - hNorm * 0.062) * flute;
+    const r = isCore ? outerR * Math.sqrt(unit(n + 13)) * 0.72 : outerR * (0.94 + unit(n + 17) * 0.08);
+    const y = baseY + hNorm * (trunkTopY - baseY);
+    data.home.set([Math.cos(angle) * r, y, Math.sin(angle) * r], i * 3);
+    placeScatter(i, n);
+    writeColor(data.color, i, trunkPalette[i % trunkPalette.length]);
+    data.phase[i] = unit(n + 19);
+    data.size[i] = (isCore ? 0.062 : 0.088) + unit(n + 23) ** 1.8 * 0.078;
+  }
+
+  // 2. 树底星光地环粒子
+  for (let i = 0; i < ringCount; i += 1) {
+    const idx = trunkCount + i;
+    const n = idx + 56003;
+    const angle = (i / Math.max(1, ringCount)) * Math.PI * 2 + (unit(n + 5) - 0.5) * 0.14;
+    const r = 0.22 + unit(n + 9) ** 0.7 * 0.86;
+    const y = baseY + (unit(n + 13) - 0.5) * 0.024;
+    data.home.set([Math.cos(angle) * r, y, Math.sin(angle) * r], idx * 3);
+    placeScatter(idx, n);
+    writeColor(data.color, idx, ringPalette[i % ringPalette.length]);
+    data.phase[idx] = unit(n + 17);
+    data.size[idx] = 0.055 + unit(n + 21) ** 2 * 0.075;
+  }
+
+  // 3. 树干周围的 7 个发光粒子礼物盒（清晰棱边 + 十字丝带 + 顶部蝴蝶结 + 盒面星点）
+  const giftTotal = Math.max(0, count - giftsStart);
+  const bodyColors = boxes.map((box) => hexToLinear(box.bodyHex, 1.38));
+  const ribbonColors = boxes.map((box) => hexToLinear(box.ribbonHex, 1.62));
+  for (let i = 0; i < giftTotal; i += 1) {
+    const idx = giftsStart + i;
+    const n = idx + 62017;
+    const boxIndex = i % boxes.length;
+    const box = boxes[boxIndex];
+    const hw = box.w * 0.5;
+    const hd = box.d * 0.5;
+    const mode = unit(n + 3);
+    let lx = 0;
+    let ly = 0;
+    let lz = 0;
+    let isRibbon = false;
+
+    if (mode < 0.56) {
+      // 12 条棱边：勾勒出清晰立体的礼盒轮廓
+      const edge = Math.floor(unit(n + 5) * 12);
+      const t = unit(n + 7) * 2 - 1;
+      const jitter = (unit(n + 11) - 0.5) * 0.012;
+      if (edge < 4) {
+        lx = (edge & 1 ? 1 : -1) * hw + jitter;
+        lz = (edge & 2 ? 1 : -1) * hd + jitter;
+        ly = ((t + 1) * 0.5) * box.h;
+      } else if (edge < 8) {
+        const top = edge >= 6 ? box.h : 0;
+        lx = t * hw;
+        ly = top + jitter;
+        lz = (edge & 1 ? 1 : -1) * hd + jitter;
+      } else {
+        const top = edge >= 10 ? box.h : 0;
+        lx = (edge & 1 ? 1 : -1) * hw + jitter;
+        ly = top + jitter;
+        lz = t * hd;
+      }
+    } else if (mode < 0.78) {
+      // 十字丝带（包裹顶面与四个侧面）
+      isRibbon = true;
+      const bandAxis = unit(n + 13) < 0.5;
+      const bandWidth = 0.022;
+      const offset = (unit(n + 17) - 0.5) * bandWidth;
+      const sidePick = unit(n + 19);
+      if (sidePick < 0.42) {
+        ly = box.h + 0.006;
+        if (bandAxis) {
+          lx = (unit(n + 23) * 2 - 1) * hw;
+          lz = offset;
+        } else {
+          lx = offset;
+          lz = (unit(n + 23) * 2 - 1) * hd;
+        }
+      } else {
+        const sign = sidePick < 0.71 ? 1 : -1;
+        ly = unit(n + 29) * box.h;
+        if (bandAxis) {
+          lx = sign * (hw + 0.005);
+          lz = offset;
+        } else {
+          lx = offset;
+          lz = sign * (hd + 0.005);
+        }
+      }
+    } else if (mode < 0.87) {
+      // 顶部发光蝴蝶结（左右两个环瓣）
+      isRibbon = true;
+      const lobe = unit(n + 31) < 0.5 ? -1 : 1;
+      const theta = unit(n + 37) * Math.PI * 2;
+      const bowR = 0.042 + unit(n + 41) * 0.016;
+      lx = lobe * (bowR * 0.72 + Math.cos(theta) * bowR * 0.65);
+      ly = box.h + 0.036 + Math.sin(theta) * (bowR * 0.58);
+      lz = (unit(n + 43) - 0.5) * 0.026;
+    } else {
+      // 盒面星点填充（顶面与四侧面）
+      const face = Math.floor(unit(n + 47) * 5);
+      const u = unit(n + 53) * 2 - 1;
+      const v = unit(n + 59);
+      if (face === 0) {
+        lx = u * hw;
+        ly = box.h;
+        lz = (v * 2 - 1) * hd;
+      } else if (face === 1 || face === 2) {
+        lx = u * hw;
+        ly = v * box.h;
+        lz = face === 1 ? hd : -hd;
+      } else {
+        lx = face === 3 ? hw : -hw;
+        ly = v * box.h;
+        lz = u * hd;
+      }
+    }
+
+    const cosY = Math.cos(box.yaw);
+    const sinY = Math.sin(box.yaw);
+    const wx = box.x + lx * cosY - lz * sinY;
+    const wz = box.z + lx * sinY + lz * cosY;
+    const wy = baseY + ly;
+    data.home.set([wx, wy, wz], idx * 3);
+    placeScatter(idx, n);
+    writeColor(data.color, idx, isRibbon ? ribbonColors[boxIndex] : bodyColors[boxIndex]);
+    data.phase[idx] = unit(n + 61);
+    data.size[idx] = isRibbon ? 0.095 + unit(n + 67) ** 1.6 * 0.09 : 0.072 + unit(n + 67) ** 1.8 * 0.075;
+  }
+
+  return data;
+}
+
 export function photoAnchor(index: number) {
   const tier = index % 5;
   const yNorm = 0.22 + tier * 0.14 + (index >= 25 ? 0.07 : 0);
