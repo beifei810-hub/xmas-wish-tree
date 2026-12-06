@@ -65,7 +65,11 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   const gestureBtn = button('pill', '手势');
   gestureBtn.dataset.action = 'gesture';
   gestureBtn.setAttribute('aria-pressed', 'false');
-  toolbar.append(musicBtn, photoBtn, letterBtn, gatherBtn, replayBtn, themeBtn, gestureBtn);
+  const guideBtn = button('pill', '说明');
+  guideBtn.dataset.action = 'guide';
+  guideBtn.setAttribute('aria-label', '打开使用说明');
+  guideBtn.setAttribute('aria-pressed', 'false');
+  toolbar.append(musicBtn, photoBtn, letterBtn, gatherBtn, replayBtn, themeBtn, gestureBtn, guideBtn);
 
   const card = el('aside', 'card is-collapsed');
   card.hidden = true;
@@ -139,6 +143,8 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   letterActions.append(letterClose, letterHint);
   letterModal.append(letterFrame, letterActions);
 
+  const guideModal = buildGuideModal();
+
   const gesture = el('section', 'gesture');
   gesture.hidden = true;
   const video = el('video') as HTMLVideoElement;
@@ -158,7 +164,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   const tapHint = el('p', 'tap-hint', '双击树，光点就会散开');
   tapHint.hidden = true;
 
-  stage.append(vignette, grain, treeGreeting, gate, toolbar, card, fallback, tapHint, sheet.root, lightbox, letterModal, gesture);
+  stage.append(vignette, grain, treeGreeting, gate, toolbar, card, fallback, tapHint, sheet.root, lightbox, letterModal, guideModal.root, gesture);
   app.append(stage);
 
   let tree: TreeHandle | null = null;
@@ -324,6 +330,10 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     if (!letterModal.hidden) closeLetterModal();
     else openLetterModal();
   });
+  guideBtn.addEventListener('click', () => {
+    if (!guideModal.root.hidden) closeGuideModal();
+    else openGuideModal();
+  });
   toggle.addEventListener('click', () => {
     const open = card.classList.toggle('is-open');
     card.classList.toggle('is-collapsed', !open);
@@ -371,9 +381,15 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     const zoomed = letterFrame.classList.toggle('is-zoomed');
     letterHint.textContent = zoomed ? '再次轻点恢复原大小' : '轻点照片可放大查看';
   });
+  guideModal.close.addEventListener('click', closeGuideModal);
+  guideModal.done.addEventListener('click', closeGuideModal);
+  guideModal.root.addEventListener('click', (event) => {
+    if (event.target === guideModal.root) closeGuideModal();
+  });
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
-    if (!letterModal.hidden) closeLetterModal();
+    if (!guideModal.root.hidden) closeGuideModal();
+    else if (!letterModal.hidden) closeLetterModal();
     else if (!lightbox.hidden) closeLightbox();
   };
   window.addEventListener('keydown', onKeyDown);
@@ -395,7 +411,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
         if (current === signal && !gesture.hidden) gestureStatus.textContent = text;
       },
       onReading: (reading) => {
-        if (current !== signal || !tree || stage.dataset.starFlight || treetop?.isOpen() || !letterModal.hidden) return;
+        if (current !== signal || !tree || stage.dataset.starFlight || treetop?.isOpen() || !letterModal.hidden || !guideModal.root.hidden) return;
         if (!reading.present) {
           clearGestureFocus();
           if (current.closed) lightboxGestureHint.hidden = true;
@@ -699,6 +715,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   }
 
   function openLetterModal(): void {
+    closeGuideModal();
     closeLightbox();
     sheet.root.hidden = true;
     if (!letterImg.getAttribute('src')) letterImg.src = assetUrl('letter.jpg');
@@ -716,6 +733,22 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     letterFrame.classList.remove('is-zoomed');
     delete stage.dataset.letterPhotoOpen;
     letterBtn.setAttribute('aria-pressed', 'false');
+  }
+
+  function openGuideModal(): void {
+    closeLetterModal();
+    closeLightbox();
+    sheet.root.hidden = true;
+    guideModal.body.scrollTop = 0;
+    guideModal.root.hidden = false;
+    stage.dataset.guideOpen = '1';
+    guideBtn.setAttribute('aria-pressed', 'true');
+  }
+
+  function closeGuideModal(): void {
+    guideModal.root.hidden = true;
+    delete stage.dataset.guideOpen;
+    guideBtn.setAttribute('aria-pressed', 'false');
   }
 
   function closeLightbox(): void {
@@ -763,6 +796,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     albumLoad?.abort();
     flight?.stop();
     treetop?.dispose();
+    closeGuideModal();
     closeLetterModal();
     closeLightbox();
     window.clearTimeout(typingTimer);
@@ -817,4 +851,55 @@ function buildPhotoSheet(): {
   card.append(head, note, count, empty, list, pick, input, error, anew);
   root.append(card);
   return { root, card, title, note, close, pick, input, list, count, empty, error, anew };
+}
+
+function buildGuideModal(): {
+  root: HTMLElement;
+  body: HTMLElement;
+  close: HTMLButtonElement;
+  done: HTMLButtonElement;
+} {
+  const root = el('div', 'guide-modal');
+  root.hidden = true;
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', '使用说明');
+
+  const card = el('div', 'guide-card');
+  const head = el('div', 'guide-head');
+  const title = el('h2', 'guide-title', '这棵圣诞树里藏着什么');
+  const close = button('text-btn guide-x', '×');
+  close.setAttribute('aria-label', '关闭说明');
+  head.append(title, close);
+
+  const intro = el('p', 'guide-intro', '页面里藏了手写信、照片星空、回忆相册和手势互动，可以按下面的提示逐一打开：');
+  const list = el('ul', 'guide-list');
+  const items: ReadonlyArray<[string, string]> = [
+    ['点树顶的发光星星', '会绽开一整片浮动的照片星空；轻点任意一颗照片球可以放大查看，拖动星星还能让它旋转。'],
+    ['点右上角「手写信」', '打开专门为你准备的手写信照片；轻点照片可以放大滑动看清字迹，再次轻点恢复原大小。'],
+    ['点「散开」或双击圣诞树', '整棵树与礼物盒会化作流动星河；星河里会出现「出门走走 / 在家日常」两个主题，点亮任意光晕即可看里面的照片和视频。'],
+    ['点右上角「回忆」', '可以直接在列表里按主题浏览所有照片与视频，也可以挂上你自己的照片。'],
+    ['拖动与缩放圣诞树', '单指拖动（或鼠标拖拽）可 360° 旋转看整棵树与树底的发光礼物盒；双指捏合（或滚轮）可拉近/拉远。'],
+    ['祝福卡片与「读信」', '页面左侧（手机端在底部）的卡片里写着给你的圣诞祝福，可随时点开或收起。'],
+    ['「音乐 / 极光 / 重播」', '可开关背景铃声、切换极光 / 暖金 / 粉蓝三种树色，或在极光主题下重播开场星光汇聚。'],
+    ['点右上角「手势」', '开启摄像头隔空互动：张掌散开、握拳聚拢、移手转动、捏合打开照片（看图时张掌停半秒可返回）。'],
+  ];
+  for (const [heading, desc] of items) {
+    const li = el('li', 'guide-item');
+    const strong = el('strong', 'guide-item-title', heading);
+    const text = el('span', 'guide-item-desc', desc);
+    li.append(strong, text);
+    list.append(li);
+  }
+
+  const body = el('div', 'guide-body');
+  body.append(intro, list);
+
+  const foot = el('div', 'guide-foot');
+  const done = button('primary guide-done', '我知道了');
+  foot.append(done);
+
+  card.append(head, body, foot);
+  root.append(card);
+  return { root, body, close, done };
 }
