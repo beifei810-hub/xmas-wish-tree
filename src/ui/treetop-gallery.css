@@ -137,6 +137,11 @@
   text-shadow: 0 0 24px #abdbe972;
 }
 
+.treetop-close {
+  grid-column: 3;
+  justify-self: end;
+}
+
 .treetop-button {
   display: grid;
   place-items: center;

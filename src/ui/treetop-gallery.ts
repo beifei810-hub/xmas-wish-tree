@@ -37,14 +37,12 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
   dialog.id = 'treetop-gallery';
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-labelledby', 'treetop-title');
+  dialog.setAttribute('aria-label', '照片星空');
   const panel = el('div', 'treetop-panel');
   const header = el('header', 'treetop-header');
-  const heading = el('h2', 'treetop-title', '照片星空');
-  heading.id = 'treetop-title';
   const close = button('treetop-button treetop-close', '×');
   close.setAttribute('aria-label', '关闭照片星空');
-  header.append(heading, close);
+  header.append(close);
 
   const field = el('div', 'treetop-field');
   const wall = el('div', 'treetop-wall');
@@ -144,7 +142,7 @@ export function mountTreetopGallery(stage: HTMLElement, reducedMotion: boolean, 
       render(entries);
       loaded = true;
     } catch {
-      if (pending === request) status.textContent = '照片暂时打不开。关闭照片星空后可以再试一次。';
+      if (pending === request) status.textContent = '照片暂时打不开。关闭后可以再试一次。';
     } finally {
       if (pending === request) pending = null;
     }
