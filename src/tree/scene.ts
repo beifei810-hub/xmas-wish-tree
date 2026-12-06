@@ -9,7 +9,6 @@ import { createAuroraSky, createAuroraStar } from './aurora';
 import { buildDust, buildFoliage, buildLights, buildTop, photoAnchor, type Cloud } from './layout';
 import { createPhotoHalo, type AlbumChapter } from './halo';
 import { buildOrnaments } from './ornaments';
-import { createDecor } from './decor';
 import { dustFragment, dustVertex, pointFragment, pointVertex } from './shaders';
 
 export interface TreeOptions {
@@ -36,9 +35,6 @@ export interface TreeHandle {
   removePhoto(id: string): void;
   pickPhoto(clientX: number, clientY: number): string | null;
   setPhotoFocus(active: boolean): string | null;
-  focusPhoto(id: string | null): void;
-  focusedPhotoId(): string | null;
-  setPhotoTexture(id: string, texture: THREE.Texture): void;
   setTheme(variant: TreeTheme): void;
   setAlbumChapter(chapter: AlbumChapter | null): void;
   resize(): void;
@@ -58,8 +54,6 @@ interface PhotoNode {
   height: number;
   appearance: number;
   focus: number;
-  polaroid: boolean;
-  ready: boolean;
 }
 
 function makePointMaterial(
@@ -140,12 +134,8 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
   const lightMat = makePointMaterial(quality, 1, 0, THREE.AdditiveBlending);
   const heartMat = makePointMaterial(quality, 0.2, 0.028, THREE.AdditiveBlending);
   const materials = [foliageMat, lightMat, heartMat];
-  const foliageCount = (): number => variant === 'aurora'
-    ? Math.round(quality.foliage * (quality.low ? 1.25 : quality.mobile ? 1.85 : 2.15))
-    : quality.foliage;
-  const lightCount = (): number => variant === 'aurora'
-    ? Math.round(quality.lights * (quality.low ? 1.1 : quality.mobile ? 1.3 : 1.65))
-    : quality.lights;
+  const foliageCount = (): number => variant === 'aurora' ? Math.round(quality.foliage * 1.74) : quality.foliage;
+  const lightCount = (): number => variant === 'aurora' ? Math.round(quality.lights * 1.38) : quality.lights;
   const updatePointTheme = (): void => {
     for (const material of materials) {
       material.uniforms.uGold.value = variant === 'gold' ? 1 : 0;
@@ -159,23 +149,17 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
   const lights = pointsFrom(buildLights(lightCount(), variant), lightMat);
   const top = pointsFrom(buildTop(quality.heart, variant), heartMat);
   rig.add(foliage, lights, top);
-  let pointOrnaments: THREE.Points | null = null;
   if (options.onTopPosition) {
-    pointOrnaments = pointsFrom(buildOrnaments(quality.low ? 88 : quality.mobile ? 132 : 184), lightMat);
-    pointOrnaments.renderOrder = 1;
-    pointOrnaments.visible = variant !== 'aurora';
-    rig.add(pointOrnaments);
+    const ornaments = pointsFrom(buildOrnaments(quality.low ? 88 : quality.mobile ? 132 : 184), lightMat);
+    ornaments.renderOrder = 1;
+    rig.add(ornaments);
   }
-  const decor = createDecor(quality);
-  rig.add(decor.group);
-  scene.add(decor.world);
   const auroraStar = createAuroraStar();
   scene.add(auroraStar.group);
 
   const dustGeometry = new THREE.BufferGeometry();
-  const dustCount = (): number => variant === 'aurora' ? Math.round(quality.dust * (quality.low ? 1.1 : 1.45)) : quality.dust;
   const updateDust = (): void => {
-    const dustData = buildDust(dustCount(), variant);
+    const dustData = buildDust(quality.dust, variant);
     dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustData.position, 3));
     dustGeometry.setAttribute('aColor', new THREE.BufferAttribute(dustData.color, 3));
     dustGeometry.setAttribute('aPhase', new THREE.BufferAttribute(dustData.phase, 1));
@@ -204,49 +188,11 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
   rig.add(photoGroup);
   const photos: PhotoNode[] = [];
   let focusedPhoto: PhotoNode | null = null;
-  let releasedPhotoId: string | null = null;
   let albumChapter: AlbumChapter | null = null;
-  const focusRays = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: { uOpacity: { value: 0 }, uTime: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      uniform float uOpacity;
-      uniform float uTime;
-      void main() {
-        vec2 p = vUv * 2.0 - 1.0;
-        float radius = length(p);
-        float angle = atan(p.y, p.x);
-        float spokes = pow(abs(sin(angle * 8.0 + uTime * 0.35)), 12.0);
-        float rays = spokes * exp(-radius * 1.7);
-        float core = exp(-radius * radius * 4.4);
-        float ring = exp(-pow((radius - 0.46) * 7.0, 2.0));
-        float mask = 1.0 - smoothstep(0.78, 1.0, radius);
-        vec3 color = mix(vec3(1.0, 0.86, 0.5), vec3(1.0, 0.97, 0.9), core);
-        gl_FragColor = vec4(color, (rays * 0.46 + core * 0.2 + ring * 0.12) * mask * uOpacity);
-        #include <colorspace_fragment>
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  }));
-  focusRays.visible = false;
-  focusRays.renderOrder = 9;
-  photoGroup.add(focusRays);
 
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
-  const bloomStrength = (): number => quality.bloomStrength * (variant === 'aurora' ? 0.5 : variant === 'gold' ? 0.63 : 1);
-  const bloomThreshold = (): number => variant === 'aurora' ? 0.84 : quality.bloomThreshold;
+  const bloomStrength = (): number => quality.bloomStrength * (variant === 'aurora' ? 0.46 : variant === 'gold' ? 0.63 : 1);
   if (quality.bloom) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -254,7 +200,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       new THREE.Vector2(256, 256),
       bloomStrength(),
       quality.bloomRadius,
-      bloomThreshold(),
+      quality.bloomThreshold,
     );
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
@@ -350,7 +296,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       new THREE.Vector2(256, 256),
       bloomStrength(),
       quality.bloomRadius,
-      bloomThreshold(),
+      quality.bloomThreshold,
     );
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
@@ -399,7 +345,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
     const time = options.reducedMotion ? 0 : now / 1000;
     const burstProgress = (now - burstStarted) / 820;
     const bursting = burstProgress >= 0 && burstProgress < 1;
-    form = options.reducedMotion ? formTarget : THREE.MathUtils.damp(form, formTarget, bursting ? 5.2 : 2.55, dt);
+    form = options.reducedMotion ? formTarget : THREE.MathUtils.damp(form, formTarget, bursting ? 10.8 : 3.4, dt);
     if (intro < 1) {
       intro = form < 0.12 && formTarget < 0.55 ? 1 : Math.min(1, intro + Math.min(0.16, elapsed) / 5.4);
       if (intro === 1) delete host.dataset.treeIntro;
@@ -410,23 +356,12 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
     themeFraming = THREE.MathUtils.damp(themeFraming, variant === 'gold' ? 1 : 0, 6, dt);
     auroraFraming = THREE.MathUtils.damp(auroraFraming, variant === 'aurora' ? 1 : 0, 6, dt);
     placeCamera();
-    const burstAmount = bursting ? Math.sin(Math.PI * burstProgress ** 0.55) : 0;
     for (const material of materials) {
       material.uniforms.uTime.value = time;
       material.uniforms.uForm.value = form;
       material.uniforms.uIntro.value = intro;
-      material.uniforms.uBurst.value = burstAmount;
+      material.uniforms.uBurst.value = bursting ? Math.sin(Math.PI * burstProgress ** .55) : 0;
     }
-    decor.update({
-      form,
-      time,
-      scatterWidth,
-      burst: burstAmount,
-      intro,
-      visible: variant === 'aurora',
-      pixelRatio,
-      camera,
-    });
     heartMat.uniforms.uStarYaw.value = -yaw;
     const starOpacity = THREE.MathUtils.smoothstep(intro, 0.72, 0.96) * THREE.MathUtils.smoothstep(form, 0.78, 1);
     const hasCrystalStar = variant === 'aurora' || Boolean(options.onTopPosition);
@@ -447,18 +382,17 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       const reveal = THREE.MathUtils.smoothstep(spread, 0.05, 0.66);
       const focusDistance = 2.2;
       const viewHeight = 2 * focusDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const focusWidth = wideFocus ? 0.38 : 0.62;
+      const focusWidth = wideFocus ? 0.34 : 0.72;
       const focusOffset = wideFocus ? (camera.aspect < 1.25 ? 0.16 : 0.12) : 0;
       const focusX = viewHeight * camera.aspect * focusOffset;
       const ornamentScale = (0.64 + reveal * 0.26) * Math.min(1, Math.sqrt(8 / photos.length));
       focusPosition.set(focusX, 0, -focusDistance).applyQuaternion(camera.quaternion).add(camera.position);
       rig.worldToLocal(focusPosition);
       settledRotation.copy(rig.quaternion).invert().multiply(camera.quaternion);
-      let rayPhoto: PhotoNode | null = null;
       for (const photo of photos) {
         const { mesh } = photo;
-        const themed = photo.chapter !== undefined && !photo.polaroid;
-        const active = (photo.chapter === undefined || albumChapter === photo.chapter) && photo.ready;
+        const themed = photo.chapter !== undefined;
+        const active = !themed || albumChapter === photo.chapter;
         if (!active) {
           mesh.visible = false;
           photo.appearance = 0;
@@ -474,15 +408,13 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
         mesh.position.x *= scatterWidth;
         mesh.position.z *= scatterWidth;
         mesh.position.lerp(photo.home, 1 - spread);
-        mesh.position.y += Math.sin(time * 0.8 + photo.phase) * (photo.polaroid ? 0.12 : 0.075) * spread;
+        mesh.position.y += Math.sin(time * 0.8 + photo.phase) * 0.075 * spread;
         mesh.position.lerp(focusPosition, focus);
         const roll = Math.sin(photo.phase + time * 0.45) * 0.22 * spread * (1 - focus);
         mesh.quaternion.copy(settledRotation).multiply(photoRoll.setFromAxisAngle(zAxis, roll));
         const focusScale = viewHeight * Math.min(0.52 / photo.height, camera.aspect * focusWidth / photo.width);
-        const idleSize = photo.polaroid
-          ? 0.62 + 0.03 * Math.sin(time * 1.15 + photo.phase)
-          : themed ? (0.69 + 0.055 * Math.sin(time * 1.75 + photo.phase)) : ornamentScale;
-        const size = THREE.MathUtils.lerp(idleSize, photo.polaroid || !themed ? focusScale : 1.18, focus);
+        const idleSize = themed ? (0.69 + 0.055 * Math.sin(time * 1.75 + photo.phase)) : ornamentScale;
+        const size = THREE.MathUtils.lerp(idleSize, themed ? 1.18 : focusScale, focus);
         mesh.scale.set(photo.width * size, photo.height * size, 1);
         const opacity = THREE.MathUtils.lerp((0.84 + reveal * 0.16) * photo.appearance, 1, focus);
         if (themed) {
@@ -492,25 +424,13 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
         } else {
           const material = mesh.material as THREE.MeshBasicMaterial;
           material.opacity = opacity;
-          if (photo.polaroid) material.color.setScalar(1);
-          else material.color.setScalar(THREE.MathUtils.lerp(variant === 'gold' ? 0.72 : 0.88, 0.94, focus));
+          material.color.setScalar(THREE.MathUtils.lerp(variant === 'gold' ? 0.72 : 0.88, 0.94, focus));
           mesh.visible = opacity > 0.01;
         }
         (mesh.material as THREE.Material).depthTest = focus < 0.5;
-        mesh.renderOrder = focus >= 0.5 ? 10 : photo.polaroid ? 2 : 0;
-        if (focus > 0.04) rayPhoto = photo;
+        mesh.renderOrder = focus >= 0.5 ? 10 : 0;
       }
-      if (rayPhoto) {
-        focusRays.visible = true;
-        focusRays.position.copy(rayPhoto.mesh.position);
-        focusRays.quaternion.copy(rayPhoto.mesh.quaternion);
-        const span = Math.max(rayPhoto.mesh.scale.x, rayPhoto.mesh.scale.y) * 1.85;
-        focusRays.scale.set(span, span, 1);
-        const rays = focusRays.material as THREE.ShaderMaterial;
-        rays.uniforms.uOpacity.value = rayPhoto.focus;
-        rays.uniforms.uTime.value = time;
-      } else focusRays.visible = false;
-    } else focusRays.visible = false;
+    }
     if (composer) composer.render(dt);
     else renderer.render(scene, camera);
   };
@@ -591,28 +511,20 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       while (occupied.has(slotIndex)) slotIndex += 1;
       const slot = photoAnchor(slotIndex);
       const angle = slot.angle;
-      const polaroid = variant === 'aurora' && chapter !== undefined;
-      const spreadRadius = polaroid ? 1.15 + (slotIndex % 5) * 0.32 : 1.36 + 0.18 * Math.sin(angle * 2);
+      const spreadRadius = 1.36 + 0.18 * Math.sin(angle * 2);
       const image = texture?.image;
       const aspect = image instanceof HTMLCanvasElement && image.height ? image.width / image.height : photoWidth / photoHeight;
-      const width = polaroid ? 0.46 : chapter === undefined ? Math.min(photoHeight, photoHeight * aspect) : 0.59;
-      const height = polaroid ? 0.56 : chapter === undefined ? Math.min(photoHeight, photoHeight / aspect) : 0.59;
-      const material = polaroid || chapter === undefined ? new THREE.MeshBasicMaterial({
+      const width = chapter === undefined ? Math.min(photoHeight, photoHeight * aspect) : 0.59;
+      const height = chapter === undefined ? Math.min(photoHeight, photoHeight / aspect) : 0.59;
+      const material = chapter === undefined ? new THREE.MeshBasicMaterial({
         map: texture,
         transparent: true,
         depthWrite: false,
         toneMapped: false,
-        color: 0xffffff,
       }) : createPhotoHalo();
       if (material instanceof THREE.ShaderMaterial) material.uniforms.uColor.value.setHex(chapter === 0 ? 0xffd395 : 0xffb9e1);
       const mesh = new THREE.Mesh(photoGeo, material);
-      const home = new THREE.Vector3(slot.x, slot.y, slot.z);
-      if (polaroid) {
-        home.x *= 1.55;
-        home.z *= 1.55;
-        home.y += 0.12;
-      }
-      mesh.position.copy(home);
+      mesh.position.set(slot.x, slot.y, slot.z);
       mesh.visible = false;
       mesh.userData.id = id;
       photoGroup.add(mesh);
@@ -621,11 +533,11 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
         mesh,
         texture,
         chapter,
-        home,
+        home: mesh.position.clone(),
         scatter: new THREE.Vector3(
           Math.cos(angle) * spreadRadius,
-          polaroid ? 0.28 + ((slotIndex * 0.53) % 2.7) : 0.4 + (slot.y - 0.55) * 1.42,
-          Math.sin(angle) * (polaroid ? spreadRadius * (0.62 + (slotIndex % 4) * 0.16) : spreadRadius),
+          0.4 + (slot.y - 0.55) * 1.42,
+          Math.sin(angle) * spreadRadius,
         ),
         slot: slotIndex,
         phase: slot.phase,
@@ -633,8 +545,6 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
         height: Number.isFinite(height) && height > 0 ? height : photoHeight,
         appearance: 0,
         focus: 0,
-        polaroid,
-        ready: !polaroid || texture !== null,
       });
     },
     removePhoto(id: string) {
@@ -666,66 +576,25 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
     },
     setPhotoFocus(active: boolean) {
       if (!active) {
-        if (focusedPhoto) releasedPhotoId = focusedPhoto.id;
         clearPhotoFocus();
         return null;
       }
-      if (focusedPhoto) return focusedPhoto.id;
+      if (focusedPhoto || form > 0.62) return focusedPhoto?.id ?? null;
       camera.updateMatrixWorld();
       let best = Infinity;
-      let alternate = Infinity;
-      let nearest: PhotoNode | null = null;
-      let other: PhotoNode | null = null;
       for (const photo of photos) {
-        if (!photo.mesh.visible || !photo.ready) continue;
+        if (!photo.mesh.visible) continue;
         photo.mesh.getWorldPosition(photoProjection);
         photoProjection.project(camera);
         const { x, y, z } = photoProjection;
         if (Math.abs(x) > 1 || Math.abs(y) > 1 || z < -1 || z > 1) continue;
         const score = x * x + y * y + 7 * (z + 1);
-        if (score < best) {
-          best = score;
-          nearest = photo;
-        }
-        if (photo.id !== releasedPhotoId && score < alternate) {
-          alternate = score;
-          other = photo;
-        }
+        if (score >= best) continue;
+        best = score;
+        focusedPhoto = photo;
       }
-      focusedPhoto = other ?? nearest;
       if (focusedPhoto) host.dataset.photoFocus = '1';
       return focusedPhoto?.id ?? null;
-    },
-    focusPhoto(id: string | null) {
-      if (!id) {
-        clearPhotoFocus();
-        return;
-      }
-      const photo = photos.find((item) => item.id === id && item.ready && (item.mesh.visible || item.polaroid));
-      if (!photo || (photo.chapter !== undefined && albumChapter !== photo.chapter)) return;
-      focusedPhoto = photo;
-      host.dataset.photoFocus = '1';
-    },
-    focusedPhotoId() {
-      return focusedPhoto?.id ?? null;
-    },
-    setPhotoTexture(id: string, texture: THREE.Texture) {
-      const photo = photos.find((item) => item.id === id);
-      if (!photo || !(photo.mesh.material instanceof THREE.MeshBasicMaterial)) {
-        texture.dispose();
-        return;
-      }
-      photo.texture?.dispose();
-      photo.texture = texture;
-      photo.mesh.material.map = texture;
-      photo.mesh.material.needsUpdate = true;
-      photo.ready = true;
-      const image = texture.image as { width?: number; height?: number } | undefined;
-      if (image?.width && image.height) {
-        const aspect = image.width / image.height;
-        photo.height = 0.56;
-        photo.width = 0.56 * aspect;
-      }
     },
     setTheme(next: TreeTheme) {
       if (variant === next) return;
@@ -736,11 +605,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       background.set(treeNight(next));
       renderer.setClearColor(background, 1);
       updatePointTheme();
-      if (pointOrnaments) pointOrnaments.visible = next !== 'aurora';
-      if (bloom) {
-        bloom.strength = bloomStrength();
-        bloom.threshold = bloomThreshold();
-      }
+      if (bloom) bloom.strength = bloomStrength();
       const changeCloud = (points: THREE.Points, data: Cloud): void => {
         points.geometry.dispose();
         points.geometry = cloudGeometry(data);
@@ -767,9 +632,6 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
         (photo.mesh.material as THREE.Material).dispose();
       }
       photoGeo.dispose();
-      focusRays.geometry.dispose();
-      (focusRays.material as THREE.Material).dispose();
-      decor.dispose();
       foliageMat.dispose();
       lightMat.dispose();
       heartMat.dispose();

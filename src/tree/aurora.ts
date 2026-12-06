@@ -52,8 +52,8 @@ export function createAuroraStar() {
         vec2 highlight = vPoint.xy - vec2(-.052, .069);
         float pearl = exp(-dot(highlight, highlight) * 62.);
         float gleam = pow(max(0., dot(n, normalize(vec3(-.46, .32, .83)))), 12.);
-        vec3 color = mix(vec3(.62, .34, .08), vec3(1., .93, .62), clamp(feather, .08, .96));
-        color += pearl * vec3(.42, .32, .12) + rim * vec3(.62, .34, .08) + gleam * vec3(.5, .38, .14);
+        vec3 color = mix(vec3(.14, .40, .68), vec3(.93, .78, .46), clamp(feather, .15, .92));
+        color += pearl * vec3(.20, .21, .20) + rim * vec3(.15, .21, .27) + gleam * vec3(.13, .14, .13);
         gl_FragColor = vec4(color, uOpacity);
         #include <colorspace_fragment>
       }
@@ -87,7 +87,7 @@ export function createAuroraStar() {
           + exp(-abs(p.y) * 68.) * exp(-abs(p.x) * 4.3);
         float diagonals = exp(-abs(p.x + p.y) * 76.) + exp(-abs(p.x - p.y) * 76.);
         float breath = .90 + .10 * cos(uTime * 1.6);
-        vec3 color = mix(vec3(1., .72, .28), vec3(1., .96, .78), halo);
+        vec3 color = mix(vec3(.32, .64, 1.), vec3(1., .93, .72), halo);
         gl_FragColor = vec4(color, min(1., (halo * .30 + disk * .14 + cross * .23
           + diagonals * exp(-radius * 8.) * .23) * outer * uOpacity * breath));
         #include <colorspace_fragment>
@@ -182,38 +182,24 @@ export function createAuroraSky(): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderM
         vec2 cell = floor(grid);
         float starSeed = random(cell);
         vec2 offset = vec2(random(cell + 31.), random(cell + 57.)) * .73 + .135;
-        float star = (1. - smoothstep(.018, .09, length(fract(grid) - offset))) * step(.955, starSeed);
-        color += star * vec3(.78, .84, .96) * (.45 + starSeed * .4) * smoothstep(.34, .7, p.y) * uReveal;
-
-        vec2 moonP = (p - vec2(.82, .78)) * vec2(max(uAspect, .75), 1.);
-        float moonD = length(moonP);
-        float moon = smoothstep(.046, .038, moonD);
-        float crater = smoothstep(.011, .003, length(moonP - vec2(.012, .008)))
-          + smoothstep(.007, .002, length(moonP + vec2(.015, .007)));
-        color += (vec3(.96, .95, .88) - crater * .18) * moon * uReveal;
-        color += vec3(.40, .48, .72) * exp(-moonD * 16.) * .75 * uReveal;
+        float star = (1. - smoothstep(.020, .105, length(fract(grid) - offset))) * step(.959, starSeed);
+        color += star * vec3(.45, .57, .76) * (.28 + starSeed * .26) * smoothstep(.40, .72, p.y) * uReveal;
 
         float skylineX = (p.x - .5) * clamp(uAspect * .76, .65, 1.6) + .5;
         vec2 sky = vec2(skylineX, p.y);
-        vec3 ribbons = curtain(sky, -.75, .70, vec3(.20, .95, .62), vec3(.55, .85, .95))
-          + curtain(vec2(1.04 - sky.x, sky.y), 1.6, .66, vec3(.18, .72, .95), vec3(.55, .35, .9)) * .78
-          + curtain(sky, -.03, .82, vec3(.35, .95, .7), vec3(.75, .5, .95)) * .5;
-        color += ribbons * 1.15 * uReveal;
+        vec3 ribbons = curtain(sky, -.75, .688, vec3(.17, .87, .60), vec3(.37, .47, .87))
+          + curtain(vec2(1.04 - sky.x, sky.y), 1.6, .672, vec3(.22, .59, .86), vec3(.64, .30, .83)) * .71
+          + curtain(sky, -.03, .799, vec3(.43, .34, .78), vec3(.70, .34, .76)) * .43;
+        color += ribbons * uReveal;
 
-        float distant = .52 + ridge(skylineX, 1.7) + .055 * exp(-pow((skylineX - .58) * 4.4, 2.));
-        float nearRidge = .38 + ridge(skylineX, 3.8) + .08 * exp(-pow((skylineX - .22) * 5.2, 2.));
-        float foreground = .26 + ridge(skylineX, 5.9);
-        color = mix(color, vec3(.05, .07, .11), (1. - smoothstep(distant - .004, distant + .003, p.y)) * uReveal);
-        color = mix(color, vec3(.025, .038, .065), (1. - smoothstep(nearRidge - .003, nearRidge + .002, p.y)) * uReveal);
-        color = mix(color, vec3(.01, .018, .036), (1. - smoothstep(foreground - .002, foreground + .001, p.y)) * uReveal);
-        float capFar = smoothstep(0., .012, distant - p.y) * smoothstep(.06, .014, distant - p.y);
-        float capNear = smoothstep(0., .01, nearRidge - p.y) * smoothstep(.05, .012, nearRidge - p.y);
-        color = mix(color, vec3(.55, .64, .76), (capFar * .5 + capNear * .32) * uReveal);
-        float snowField = smoothstep(.2, .04, p.y);
-        color = mix(color, vec3(.1, .13, .19), snowField * .35);
-        color += vec3(.1, .13, .18) * smoothstep(.1, 0., p.y);
-        float snowlight = exp(-pow((skylineX - .5) * 2.8, 2.) - pow((p.y - .2) * 10., 2.));
-        color += vec3(.06, .09, .14) * snowlight * uReveal;
+        float distant = .455 + ridge(skylineX, 1.7) + .044 * exp(-pow((skylineX - .56) * 5., 2.));
+        float nearRidge = .322 + ridge(skylineX, 3.8) + .063 * exp(-pow((skylineX - .24) * 5.8, 2.));
+        float foreground = .234 + ridge(skylineX, 5.9);
+        color = mix(color, vec3(.039, .060, .105), (1. - smoothstep(distant - .003, distant + .002, p.y)) * (.23 + uReveal * .77));
+        color = mix(color, vec3(.022, .035, .065), (1. - smoothstep(nearRidge - .002, nearRidge + .001, p.y)) * (.27 + uReveal * .73));
+        color = mix(color, vec3(.012, .019, .042), (1. - smoothstep(foreground - .002, foreground + .001, p.y)) * (.32 + uReveal * .68));
+        float snowlight = exp(-pow((skylineX - .53) * 3.3, 2.) - pow((p.y - .21) * 12., 2.));
+        color += vec3(.018, .035, .066) * snowlight * uReveal;
         gl_FragColor = vec4(pow(color, vec3(2.2)), 1.);
         #include <colorspace_fragment>
       }

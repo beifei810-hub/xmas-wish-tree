@@ -29,8 +29,8 @@ export function readTreeTheme(params: URLSearchParams): TreeTheme {
 
 export const auroraTreeTheme = {
   night: '#040713',
-  needles: [0x157338, 0x249445, 0x3aaa58, 0x8ed48a, 0x0e5a2c],
-  lights: [0xffe7b0, 0xffc24e, 0xfff6dd, 0xffaa45, 0xfff1c2],
+  needles: [0x678aac, 0x8eaace, 0xaac3dc, 0xd4e5f4, 0xbab1d6],
+  lights: [0xafcbeb, 0xd1e6ff, 0xf0f7ff, 0xc6b5e7, 0xf0d3ad],
   star: { y: 2.665, outer: 0.142, inner: 0.062 },
 };
 

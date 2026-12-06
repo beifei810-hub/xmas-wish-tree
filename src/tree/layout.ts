@@ -89,7 +89,7 @@ const goldTop = goldTreeTheme.top.map((hex) => hexToLinear(hex, 0.86));
 const goldDust = goldTreeTheme.dust.map((hex) => hexToLinear(hex, 0.30));
 const auroraNeedles = auroraTreeTheme.needles.map((hex) => hexToLinear(hex, 1.36));
 const auroraLights = auroraTreeTheme.lights.map((hex) => hexToLinear(hex, 1.48));
-const auroraDust = [0xe7eef8, 0xf7fbff, 0xd5e2f2].map((hex) => hexToLinear(hex, 0.78));
+const auroraDust = [0x94afd6, 0xc1d2e9, 0xa9afd2].map((hex) => hexToLinear(hex, 0.52));
 
 function auroraCrownRadius(height: number): number {
   return 0.048 + 1.09 * (1 - height) ** 0.82;
@@ -115,7 +115,7 @@ function buildAuroraBranches(count: number, lights: boolean): Cloud {
       const offset = (unit(n + 41) - 0.5) * 0.025;
       data.home.set([Math.cos(angle) * (radius + offset), 0.22 + height * 2.29 + offset, Math.sin(angle) * radius], i * 3);
       writeColor(data.color, i, auroraLights[tint < 0.6 ? 2 : 1]);
-      data.size[i] = 0.086 + shimmer * 0.1 + size ** 3 * 0.05;
+      data.size[i] = 0.073 + shimmer * 0.082 + size ** 3 * 0.045;
       continue;
     }
     const interior = !lights && unit(n + 1201) < 0.39;
@@ -128,7 +128,7 @@ function buildAuroraBranches(count: number, lights: boolean): Cloud {
       data.home.set([Math.cos(angle) * r, y, Math.sin(angle) * r], i * 3);
       const color = tint < 0.10 ? 3 : tint < 0.38 ? 2 : tint < 0.85 ? 1 : 0;
       writeColor(data.color, i, auroraNeedles[color]);
-      data.size[i] = 0.07 + size ** 1.55 * 0.11;
+      data.size[i] = 0.058 + size ** 1.55 * 0.096;
       continue;
     }
     const tier = Math.floor(unit(n) ** 1.22 * levels);
@@ -148,7 +148,7 @@ function buildAuroraBranches(count: number, lights: boolean): Cloud {
     data.home.set([Math.cos(angle) * r, y, Math.sin(angle) * r], i * 3);
     const color = tint < 0.05 ? 4 : tint < 0.14 ? 3 : tint < 0.32 + reach * 0.23 ? 2 : tint < 0.75 ? 1 : 0;
     writeColor(data.color, i, (lights ? auroraLights : auroraNeedles)[color]);
-    data.size[i] = lights ? 0.12 + size ** 2.2 * 0.21 : 0.068 + size ** 1.6 * 0.13;
+    data.size[i] = lights ? 0.10 + size ** 2.2 * 0.19 : 0.055 + size ** 1.6 * 0.113;
   }
   return data;
 }
@@ -310,7 +310,7 @@ export function buildDust(count: number, variant: TreeTheme = 'original'): { pos
     position[i * 3 + 2] = (unit(i + 4) - 0.5) * 6;
     writeColor(color, i, palette[i % palette.length]);
     phase[i] = unit(i + 6);
-    size[i] = variant === 'aurora' ? 0.07 + unit(i + 8) * 0.1 : 0.05 + unit(i + 8) * 0.05;
+    size[i] = 0.05 + unit(i + 8) * 0.05;
   }
   return { position, color, phase, size };
 }

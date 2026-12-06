@@ -3,7 +3,7 @@ import { button, el, replaceKids } from '../dom';
 import type { HandPose } from '../gesture/read';
 import { runGesture } from '../gesture/session';
 import { createMusic } from '../music';
-import { frameTexture, polaroidTextureFromUrl, preparePhoto } from '../photos/frame';
+import { frameTexture, preparePhoto } from '../photos/frame';
 import { openPhotoStore, type PhotoStore } from '../photos/store';
 import { detectQuality, hasWebGL2, prefersReducedMotion } from '../quality';
 import { bindPointer } from '../tree/pointer';
@@ -128,14 +128,14 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   video.setAttribute('playsinline', '');
   const gestureStatus = el('p', 'gesture-status', '正在打开摄像头…');
   gestureStatus.setAttribute('role', 'status');
-  const gestureHelp = el('p', 'gesture-help', '张掌散开 · 握拳聚拢 · 移手转动 · 捏合拉近');
+  const gestureHelp = el('p', 'gesture-help', '张掌散开 · 握拳聚拢 · 移手转动 · 捏合查看');
   const gestureClose = button('ghost', '关闭手势');
   gesture.append(video, gestureStatus, gestureHelp, gestureClose);
 
   const fallback = el('p', 'fallback');
   fallback.hidden = true;
   fallback.textContent = '当前设备暂时无法显示粒子。';
-  const tapHint = el('p', 'tap-hint', '轻点切换散开，点照片拉近');
+  const tapHint = el('p', 'tap-hint', '双击树，光点就会散开');
   tapHint.hidden = true;
 
   stage.append(vignette, grain, treeGreeting, gate, toolbar, card, fallback, tapHint, sheet.root, lightbox, gesture);
@@ -148,12 +148,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   let started = false;
   let gathered = true;
   const setGathered = (next: boolean): void => {
-    const scattering = gathered && !next;
     gathered = next;
-    if (scattering) {
-      tree?.focusPhoto(null);
-      tree?.burst();
-    }
     tree?.setFormTarget(gathered ? 1 : 0);
     gatherBtn.textContent = gathered ? '散开' : '聚拢';
     if (sceneChapters) sceneChapters.root.hidden = gathered;
@@ -162,7 +157,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   const dismissHint = (): void => {
     tapHint.hidden = true;
     try {
-      localStorage.setItem('christmas-wish-tap-v2', '1');
+      localStorage.setItem('christmas-wish-double-tap', '1');
     } catch {
       /* 隐私模式里记不住，下次再提示一次 */
     }
@@ -177,7 +172,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
       sheetChapters = makeChapterPicker();
       sceneChapters.root.hidden = true;
       sceneChapters.root.classList.add('scene-chapters');
-      sceneChapters.root.append(el('p', 'chapter-hint', '点照片拉近，再点空白收回'));
+      sceneChapters.root.append(el('p', 'chapter-hint', '点一束光，翻看回忆'));
       sheet.title.textContent = '回忆';
       sheet.note.hidden = true;
       sheet.count.before(sheetChapters.root);
@@ -226,23 +221,12 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
         theme: treeTheme,
         onTopPosition: treetop?.setPosition,
       });
-      const handle = tree;
       unbind = bindPointer(
         stage.querySelector('canvas') ?? stage,
-        handle,
-        (id) => {
-          if (!started || stage.dataset.starFlight || treetop?.isOpen()) return;
-          if (id) {
-            if (handle.focusedPhotoId() === id) handle.focusPhoto(null);
-            else handle.focusPhoto(id);
-            dismissHint();
-            return;
-          }
-          if (handle.focusedPhotoId()) {
-            handle.focusPhoto(null);
-            dismissHint();
-            return;
-          }
+        tree,
+        (id) => openLightbox(id),
+        () => {
+          if (!started || stage.dataset.starFlight) return;
           setGathered(!gathered);
           dismissHint();
         },
@@ -404,9 +388,14 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
           return;
         }
         if (!sheet.root.hidden) return;
-        if (pinchBegan) photoPinched = true;
+        if (pinchBegan && !gathered) photoPinched = true;
         if (photoPinched && reading.pinched) {
-          tree.setPhotoFocus(true);
+          const id = tree.setPhotoFocus(true);
+          if (id && bundledAlbum) {
+            photoPinched = false;
+            tree.setPhotoFocus(false);
+            openLightbox(id);
+          }
           return;
         }
         if (photoPinched) {
@@ -468,15 +457,16 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
   })();
 
   function showTapHint(): void {
+    const touch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
     let seen = false;
     try {
-      seen = localStorage.getItem('christmas-wish-tap-v2') === '1';
+      seen = localStorage.getItem('christmas-wish-double-tap') === '1';
     } catch {
       seen = false;
     }
-    if (seen) return;
+    if (!touch || seen) return;
     tapHint.hidden = false;
-    hintTimer = window.setTimeout(dismissHint, 5200);
+    hintTimer = window.setTimeout(dismissHint, 6500);
   }
 
   function begin(immediate: boolean): void {
@@ -490,7 +480,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     if (bundledAlbum) selectChapter(chapter);
     setGathered(true);
     tree?.playIntro();
-    if (tree) showTapHint();
+    if (!bundledAlbum && tree) showTapHint();
     if (immediate || reducedMotion) {
       wishText.textContent = wish.message;
       wishText.dataset.typed = 'done';
@@ -564,18 +554,7 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     const url = URL.createObjectURL(blob);
     media.set(id, { cover: url, local: true, chapter: bundledAlbum ? 1 : undefined });
     if (!tree) return;
-    if (bundledAlbum && treeTheme !== 'aurora') return tree.addPhoto(id, null, 1);
-    if (bundledAlbum) {
-      tree.addPhoto(id, null, 1);
-      try {
-        const texture = await polaroidTextureFromUrl(url, qualityMobile());
-        if (disposed) return texture.dispose();
-        tree.setPhotoTexture(id, texture);
-      } catch {
-        /* 相框没做成时，回忆列表里仍然看得到这张 */
-      }
-      return;
-    }
+    if (bundledAlbum) return tree.addPhoto(id, null, 1);
     const texture = await frameTexture(blob, qualityMobile());
     if (disposed) return texture.dispose();
     tree.addPhoto(id, texture);
@@ -586,8 +565,6 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     if (!response.ok) throw new Error('Album index missing');
     const entries = await response.json() as Array<{ cover: string; video?: string; chapter: AlbumChapter }>;
     if (disposed) return;
-    const cards = treeTheme === 'aurora' ? new Set(spreadEntries(entries, detectQuality().polaroidCards)) : null;
-    const pending: { id: string; url: string }[] = [];
     for (const entry of entries) {
       const id = `album-${entry.cover}`;
       media.set(id, {
@@ -596,33 +573,9 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
         local: false,
         chapter: entry.chapter,
       });
-      if (cards && !cards.has(entry)) continue;
       tree?.addPhoto(id, null, entry.chapter);
-      if (cards) pending.push({ id, url: assetUrl(`memories/${entry.cover}`) });
     }
     renderThumbs();
-    if (pending.length) void pumpPolaroids(pending);
-  }
-
-  async function pumpPolaroids(pending: { id: string; url: string }[]): Promise<void> {
-    const queue = pending.slice();
-    const workers = Math.min(2, queue.length);
-    await Promise.all(Array.from({ length: workers }, async () => {
-      while (queue.length && !disposed) {
-        const item = queue.shift();
-        if (!item) return;
-        try {
-          const texture = await polaroidTextureFromUrl(item.url, qualityMobile());
-          if (disposed || !tree) {
-            texture.dispose();
-            return;
-          }
-          tree.setPhotoTexture(item.id, texture);
-        } catch {
-          /* 单张失败不影响其他卡片 */
-        }
-      }
-    }));
   }
 
   function selectChapter(next: AlbumChapter): void {
@@ -766,23 +719,6 @@ export function mountViewer(app: HTMLElement, wish: Wish, token: string): () => 
     music.dispose();
     for (const entry of media.values()) if (entry.local) URL.revokeObjectURL(entry.cover);
   };
-}
-
-function spreadEntries<T extends { chapter: AlbumChapter }>(entries: T[], cap: number): T[] {
-  const groups = new Map<AlbumChapter, T[]>();
-  for (const entry of entries) {
-    const list = groups.get(entry.chapter) ?? [];
-    list.push(entry);
-    groups.set(entry.chapter, list);
-  }
-  const chosen: T[] = [];
-  for (const list of groups.values()) {
-    const count = Math.min(cap, list.length);
-    for (let index = 0; index < count; index += 1) {
-      chosen.push(list[Math.floor((index + 0.5) * list.length / count)]);
-    }
-  }
-  return chosen;
 }
 
 function buildPhotoSheet(): {
